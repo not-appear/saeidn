@@ -155,6 +155,15 @@ public class TunModeItem
     public string IPv6Address { get; set; }
 }
 
+// SaeidN: per-app bypass in TUN mode - the listed apps (exe names or full paths) go direct,
+// everything else follows the normal routing. Edited in guiNConfig.json for now; the main-page
+// toggle only switches Enabled. An app-picker UI comes later.
+public class PerAppItem
+{
+    public bool Enabled { get; set; }
+    public List<string> Apps { get; set; } = ["firefox.exe"];
+}
+
 public class SpeedTestItem
 {
     public int SpeedTestTimeout { get; set; }

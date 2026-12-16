@@ -86,6 +86,10 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial bool EnableTun { get; set; }
 
+    // SaeidN: per-app bypass toggle on the main page, next to the TUN switch
+    [Reactive]
+    public partial bool EnablePerApp { get; set; }
+
     [Reactive]
     public partial bool BlIsNonWindows { get; set; }
 
@@ -121,6 +125,11 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         this.WhenAnyValue(x => x.EnableTun)
             .SubscribeAsync(async _ => await DoEnableTun());
+
+        // SaeidN: per-app bypass toggle
+        EnablePerApp = _config.PerAppItem?.Enabled ?? false;
+        this.WhenAnyValue(x => x.EnablePerApp)
+            .SubscribeAsync(async _ => await DoEnablePerApp());
 
         CopyProxyCmdToClipboardCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -423,6 +432,20 @@ public partial class StatusBarViewModel : MyReactiveObject
             }
         }
 
+        await ConfigTextHandler.SaveConfig();
+        ReloadRequested.Publish();
+    }
+
+    // SaeidN: save the per-app bypass switch and restart the core so the rules apply
+    private async Task DoEnablePerApp()
+    {
+        _config.PerAppItem ??= new();
+        if (_config.PerAppItem.Enabled == EnablePerApp)
+        {
+            return;
+        }
+
+        _config.PerAppItem.Enabled = EnablePerApp;
         await ConfigTextHandler.SaveConfig();
         ReloadRequested.Publish();
     }
