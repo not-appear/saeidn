@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
-		<AssemblyName>v2rayN</AssemblyName>
+		<AssemblyName>SaeidN</AssemblyName>
 		<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
 		<GenerateSatelliteAssembliesForCore>true</GenerateSatelliteAssembliesForCore>
 		<UseWPF>true</UseWPF>
@@ -12,9 +12,9 @@
 		<SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<CETCompat>false</CETCompat>
-		<AssemblyName>PattN</AssemblyName>
-		<AssemblyTitle>PattN</AssemblyTitle>
-		<Product>PattN</Product>
+		<AssemblyName>SaeidN</AssemblyName>
+		<AssemblyTitle>SaeidN</AssemblyTitle>
+		<Product>SaeidN</Product>
 	</PropertyGroup>
 
 	<ItemGroup>
