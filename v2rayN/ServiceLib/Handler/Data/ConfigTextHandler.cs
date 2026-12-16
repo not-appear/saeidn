@@ -115,6 +115,9 @@ public static class ConfigTextHandler
             IcmpRouting = Global.TunIcmpRoutingPolicies.First(),
             EnableLegacyProtect = false,
         };
+        // SaeidN: per-app bypass defaults to off, with Firefox listed (Saeid's tested setup)
+        config.PerAppItem ??= new PerAppItem();
+        config.PerAppItem.Apps ??= ["firefox.exe"];
         config.GuiItem ??= new();
         if (!Global.RootCertProviders.Contains(config.GuiItem.RootCertProvider))
         {
