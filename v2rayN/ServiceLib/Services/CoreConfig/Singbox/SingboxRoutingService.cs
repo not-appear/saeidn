@@ -81,6 +81,23 @@ public partial class CoreConfigSingboxService
                     });
                 }
 
+                // SaeidN: per-app bypass - listed apps go direct (their DNS still hijacked,
+                // like the manual Process rule Saeid tested on PattN)
+                if (_config.PerAppItem is { Enabled: true } && _config.PerAppItem.Apps is { Count: > 0 })
+                {
+                    _coreConfig.route.find_process = true;
+                    foreach (var perAppRule in BuildProcessRules(_config.PerAppItem.Apps))
+                    {
+                        var dnsRule = JsonUtils.DeepCopy(perAppRule);
+                        dnsRule.port = [53];
+                        dnsRule.action = "hijack-dns";
+                        _coreConfig.route.rules.Add(dnsRule);
+
+                        perAppRule.outbound = Global.DirectTag;
+                        _coreConfig.route.rules.Add(perAppRule);
+                    }
+                }
+
                 // ICMP Routing
                 var icmpRouting = _config.TunModeItem.IcmpRouting ?? "";
                 if (!Global.TunIcmpRoutingPolicies.Contains(icmpRouting))
