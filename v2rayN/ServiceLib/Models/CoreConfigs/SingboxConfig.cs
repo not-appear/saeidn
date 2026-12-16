@@ -39,6 +39,8 @@ public class Route4Sbox
 {
     public Rule4Sbox? default_domain_resolver { get; set; } // or string
     public bool? auto_detect_interface { get; set; }
+    // SaeidN: sing-box needs this for process_path/process_name rules to match
+    public bool? find_process { get; set; }
     public List<Rule4Sbox> rules { get; set; }
     public List<Ruleset4Sbox>? rule_set { get; set; }
     public string? final { get; set; }

@@ -47,6 +47,24 @@
                     Theme="{DynamicResource SimpleToggleSwitch}" />
             </StackPanel>
 
+            <!-- SaeidN: per-app bypass toggle -->
+            <StackPanel
+                x:Name="spEnablePerApp"
+                Margin="{StaticResource MarginLr8}"
+                VerticalAlignment="Center"
+                DockPanel.Dock="Left"
+                Orientation="Horizontal">
+                <TextBlock
+                    Margin="{StaticResource MarginLr8}"
+                    VerticalAlignment="Center"
+                    Text="Per-App" />
+                <ToggleSwitch
+                    x:Name="togEnablePerApp"
+                    Margin="{StaticResource Margin4}"
+                    HorizontalAlignment="Center"
+                    Theme="{DynamicResource SimpleToggleSwitch}" />
+            </StackPanel>
+
             <StackPanel
                 Margin="{StaticResource MarginLr8}"
                 VerticalAlignment="Center"

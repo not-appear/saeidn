@@ -28,6 +28,22 @@ public partial class CoreConfigV2rayService
                         outboundTag = Global.DirectTag,
                     });
                 }
+                // SaeidN: per-app bypass - listed apps go direct (their DNS still goes to the
+                // DNS outbound, like the manual Process rule Saeid tested on PattN)
+                if (_config.PerAppItem is { Enabled: true } && _config.PerAppItem.Apps is { Count: > 0 })
+                {
+                    _coreConfig.routing.rules.Add(new()
+                    {
+                        port = "53",
+                        process = _config.PerAppItem.Apps,
+                        outboundTag = Global.DnsOutboundTag,
+                    });
+                    _coreConfig.routing.rules.Add(new()
+                    {
+                        process = _config.PerAppItem.Apps,
+                        outboundTag = Global.DirectTag,
+                    });
+                }
                 // "socks" is included for setups that feed TUN traffic in via tun2socks
                 _coreConfig.routing.rules.Add(new()
                 {
