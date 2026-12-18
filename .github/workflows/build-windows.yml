@@ -6,6 +6,9 @@ on:
       release_tag:
         required: false
         type: string
+      version: # SaeidN: app version for a test build (x.y.z-S<n>) without creating a release; ignored when release_tag is set
+        required: false
+        type: string
   push:
     branches:
       - master
@@ -18,7 +21,7 @@ jobs:
   build:
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ inputs.release_tag }}
+      version: ${{ inputs.release_tag != '' && inputs.release_tag || inputs.version }}
       target: windows
       project: ./v2rayN.Windows/v2rayN.Windows.csproj
 

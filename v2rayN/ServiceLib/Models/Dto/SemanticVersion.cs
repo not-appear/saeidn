@@ -181,7 +181,8 @@ public class SemanticVersion : IEquatable<SemanticVersion>, IComparable
     private static int ComparePreRelease(string? left, string? right)
     {
         // PattN: "-P<n>" marks a PattN revision on top of the upstream version, not a semver pre-release,
-        // so it ranks above the bare version (and above any real pre-release) and compares numerically
+        // so it ranks above the bare version (and above any real pre-release) and compares numerically.
+        // SaeidN: "-S<n>" is the same idea for SaeidN revisions (8.0.5-S1, -S2, ...)
         var leftRevision = GetPattNRevision(left);
         var rightRevision = GetPattNRevision(right);
         if (leftRevision.HasValue || rightRevision.HasValue)
@@ -243,7 +244,7 @@ public class SemanticVersion : IEquatable<SemanticVersion>, IComparable
     private static int? GetPattNRevision(string? prerelease)
     {
         if (prerelease is { Length: > 1 }
-            && prerelease[0] == 'P'
+            && prerelease[0] is 'P' or 'S'
             && prerelease.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0
             && int.TryParse(prerelease.AsSpan(1), out var revision))
         {
