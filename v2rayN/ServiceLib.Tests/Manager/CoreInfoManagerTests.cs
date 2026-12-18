@@ -18,7 +18,8 @@ public class CoreInfoManagerTests
     {
         var app = new CoreInfoManager().GetCoreInfo(ECoreType.v2rayN)!;
 
-        await app.GetLinuxDownloadUrl(architecture).Should().BeEqualTo($"https://github.com/patterniha/PattN/releases/download/{{0}}/{asset}");
+        // SaeidN: app updates come from Saeid's own repo
+        await app.GetLinuxDownloadUrl(architecture).Should().BeEqualTo($"https://github.com/not-appear/saeidn/releases/download/{{0}}/{asset}");
     }
 
     [Test]
