@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (for example 7.x.y-P<n>).'
+        description: 'Release tag (for example 7.x.y-S<n>).'
         required: true
         type: string
       arch:
@@ -50,13 +50,13 @@ jobs:
               echo "build_date=$build_date"
             } >> "$GITHUB_OUTPUT"
           else
-            # PattN: release tags are x.y.z-P<n> on top of the upstream version in Directory.Build.props, as in build.yml
-            [[ "$RELEASE_TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-P[1-9][0-9]*)?$ ]] || {
+            # SaeidN: release tags are x.y.z-S<n> on top of the upstream version in Directory.Build.props, as in build.yml
+            [[ "$RELEASE_TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[PS][1-9][0-9]*)?$ ]] || {
               echo "Invalid release tag: $RELEASE_TAG" >&2
               exit 1
             }
             base="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' v2rayN/Directory.Build.props | head -n 1)"
-            [[ "${RELEASE_TAG%%-P*}" == "$base" ]] || {
+            [[ "${RELEASE_TAG%%-[PS]*}" == "$base" ]] || {
               echo "Release tag $RELEASE_TAG must be based on upstream version $base (Directory.Build.props)" >&2
               exit 1
             }
