@@ -1,6 +1,7 @@
 name: Code Test
 
 on:
+  workflow_dispatch: # SaeidN: run the unit tests on the saeidn branch too
   push:
     branches:
       - master
