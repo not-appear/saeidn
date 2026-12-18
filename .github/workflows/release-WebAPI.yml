@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (for example 7.x.y-P<n>).'
+        description: 'Release tag (for example 7.x.y-S<n>).'
         required: true
         type: string
 
