@@ -174,6 +174,40 @@ public static class CoreConfigHandler
         return result;
     }
 
+    // SaeidN: delay-test config for a Custom profile: its own full config
+    // with the mixed inbound ensured on the test port (no TUN), so the
+    // real-ping check can speak HTTP proxy to it like any other profile.
+    public static async Task<RetResult> GenerateCustomSpeedtestConfig(ProfileItem node, int testPort, string fileName)
+    {
+        var ret = new RetResult();
+        try
+        {
+            var addressFileName = node.Address;
+            if (!File.Exists(addressFileName))
+            {
+                addressFileName = Utils.GetConfigPath(addressFileName);
+            }
+            if (!File.Exists(addressFileName))
+            {
+                ret.Msg = $"{ResUI.FailedReadConfiguration}: {addressFileName}";
+                return ret;
+            }
+            var content = await File.ReadAllTextAsync(addressFileName);
+            var migrated = LegacyOutboundMigrator.Migrate(content);
+            migrated = CustomConfigInboundInjector.Inject(migrated, testPort, false, 0, null,
+                onlyLocalInbound: true);
+            await File.WriteAllTextAsync(fileName, migrated);
+            ret.Success = true;
+            return ret;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            ret.Msg = ResUI.FailedGenDefaultConfiguration;
+            return ret;
+        }
+    }
+
     public static async Task<RetResult> GenerateClientSpeedtestConfig(Config config, CoreConfigContext context, ServerTestItem testItem, string fileName)
     {
         var result = new RetResult();

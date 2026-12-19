@@ -39,7 +39,7 @@ public class SpeedtestSelectTestableTests
     }
 
     [Test]
-    public async Task CustomSkipped_AetherAndComplexKept()
+    public async Task CustomKept_AetherAndComplexKept()
     {
         var items = new List<ProfileItem>
         {
@@ -51,7 +51,9 @@ public class SpeedtestSelectTestableTests
 
         var result = SpeedtestService.SelectTestable(items, new Dictionary<string, ProfileItem>());
 
+        // SaeidN: a whole group can be Custom (phone backup); skipping
+        // them left it with no delay test at all.
         await result.Select(t => t.Profile.IndexId).Should().BeEquivalentTo(
-            ["ae", "pg", "v"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            ["c", "ae", "pg", "v"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 }
