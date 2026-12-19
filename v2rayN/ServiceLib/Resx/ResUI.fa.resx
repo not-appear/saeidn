@@ -954,6 +954,42 @@
   <data name="MsgCoreStopped" xml:space="preserve">
     <value>هسته متوقف شد</value>
   </data>
+  <data name="TbDiagnostics" xml:space="preserve">
+    <value>عیب‌یابی</value>
+  </data>
+  <data name="TbDiagnosticsTitle" xml:space="preserve">
+    <value>عیب‌یابی شبکه</value>
+  </data>
+  <data name="TbDiagnosticsHint" xml:space="preserve">
+    <value>مسمومیت DNS، فیلترینگ TLS/SNI، اینکه کدام خانواده پروتکل به سرورهایش می‌رسد و اینکه پروکسی واقعاً ترافیک عبور می‌دهد یا نه را بررسی می‌کند.</value>
+  </data>
+  <data name="TbDiagnosticsRun" xml:space="preserve">
+    <value>اجرای دوباره</value>
+  </data>
+  <data name="TbDiagnosticsCancel" xml:space="preserve">
+    <value>لغو</value>
+  </data>
+  <data name="TbDiagnosticsCopy" xml:space="preserve">
+    <value>کپی گزارش</value>
+  </data>
+  <data name="TbDiagnosticsRunning" xml:space="preserve">
+    <value>در حال بررسی…</value>
+  </data>
+  <data name="TbDiagnosticsCancelled" xml:space="preserve">
+    <value>لغو شد.</value>
+  </data>
+  <data name="TbDiagnosticsDoneOk" xml:space="preserve">
+    <value>تمام شد: مشکلی پیدا نشد.</value>
+  </data>
+  <data name="TbDiagnosticsDoneWarn" xml:space="preserve">
+    <value>تمام شد: چند هشدار هست — خلاصه را ببینید.</value>
+  </data>
+  <data name="TbDiagnosticsDoneFail" xml:space="preserve">
+    <value>تمام شد: مشکل پیدا شد — خلاصه را ببینید.</value>
+  </data>
+  <data name="TbDiagnosticsSummary" xml:space="preserve">
+    <value>خلاصه</value>
+  </data>
   <data name="TbSettingsNewPort4LAN" xml:space="preserve">
     <value>پورت جدید برای LAN</value>
   </data>
