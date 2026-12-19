@@ -106,6 +106,8 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 ret.Msg = echOutboundError;
                 return ret;
             }
+            // SaeidN: flatten legacy vnext/servers settings current Xray removed
+            coreConfigContent = LegacyOutboundMigrator.Migrate(coreConfigContent);
             // PattN: an inbound on a port of the Aether core, a full configuration template's among them
             var aetherConfigError = CheckAetherConfig(coreConfigContent);
             if (aetherConfigError != null)
@@ -292,6 +294,8 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 ret.Msg = echOutboundError;
                 return ret;
             }
+            // SaeidN: flatten legacy vnext/servers settings current Xray removed
+            coreConfigContent = LegacyOutboundMigrator.Migrate(coreConfigContent);
 
             //ret.Msg =string.Format(ResUI.SuccessfulConfiguration"), node.getSummary());
             ret.Success = true;
@@ -399,6 +403,8 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 ret.Msg = echOutboundError;
                 return ret;
             }
+            // SaeidN: flatten legacy vnext/servers settings current Xray removed
+            coreConfigContent = LegacyOutboundMigrator.Migrate(coreConfigContent);
             // PattN: the test inbound on a port of the Aether core
             var aetherPortError = CheckAetherConfig(coreConfigContent);
             if (aetherPortError != null)
