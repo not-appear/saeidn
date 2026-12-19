@@ -70,7 +70,26 @@ public static class CoreConfigHandler
                 ret.Msg = message;
                 return ret;
             }
-            File.Copy(addressFileName, fileName);
+            // SaeidN: a verbatim custom config may still use legacy
+            // vnext/servers outbound settings current Xray removed; migrate
+            // on the way through, plain copy when it does not parse.
+            try
+            {
+                var customContent = await File.ReadAllTextAsync(addressFileName);
+                var migrated = LegacyOutboundMigrator.Migrate(customContent);
+                if (migrated != customContent)
+                {
+                    await File.WriteAllTextAsync(fileName, migrated);
+                }
+                else
+                {
+                    File.Copy(addressFileName, fileName);
+                }
+            }
+            catch
+            {
+                File.Copy(addressFileName, fileName, true);
+            }
             File.SetAttributes(fileName, FileAttributes.Normal); //Copy will keep the attributes of addressFileName, so we need to add write permissions to fileName just in case of addressFileName is a read-only file.
 
             //check again
