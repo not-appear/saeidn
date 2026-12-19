@@ -149,7 +149,7 @@ public partial class PerAppPickerViewModel : MyReactiveObject, ICloseable
             var isPath = !WindowsAppCatalog.IsBareName(selected);
             rows.Add(new PerAppRowViewModel(new AppCatalogEntry
             {
-                Label = isPath ? Path.GetFileNameWithoutExtension(selected) : Path.GetFileNameWithoutExtension(selected),
+                Label = WindowsAppCatalog.LabelOf(selected),
                 ExePath = selected,
                 IsSystem = false,
                 Source = "Saved",
@@ -210,7 +210,7 @@ public partial class PerAppPickerViewModel : MyReactiveObject, ICloseable
         {
             var row = new PerAppRowViewModel(new AppCatalogEntry
             {
-                Label = Path.GetFileNameWithoutExtension(fileName),
+                Label = WindowsAppCatalog.LabelOf(fileName),
                 ExePath = fileName,
                 IsSystem = WindowsAppCatalog.IsSystemPath(
                     fileName, Environment.GetFolderPath(Environment.SpecialFolder.Windows)),

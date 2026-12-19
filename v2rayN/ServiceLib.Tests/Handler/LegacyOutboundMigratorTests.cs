@@ -50,6 +50,15 @@ public class LegacyOutboundMigratorTests
     }
 
     [Test]
+    public async Task SocksServers_AreLeftUnchanged()
+    {
+        // SOCKS/HTTP outbounds still use settings.servers[] in current Xray
+        // (the ECH outbound relies on it).
+        const string config = """{"outbounds":[{"protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":1080}]}}]}""";
+        await LegacyOutboundMigrator.Migrate(config).Should().BeEqualTo(config);
+    }
+
+    [Test]
     public async Task FlatSettings_AreLeftUnchanged()
     {
         const string config = """{"outbounds":[{"protocol":"vless","settings":{"address":"a.test","port":443,"id":"uuid"}}]}""";
