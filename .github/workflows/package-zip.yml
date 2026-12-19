@@ -113,6 +113,11 @@ jobs:
       run: |
         bash scripts/package-aether.sh "$Target-$Arch" "PattN-$Target-$Arch/bin"
 
+    # SaeidN: the experimental Concord core (pinned + checksum-verified), Windows only
+    - name: Bundle Concord (experimental)
+      run: |
+        bash scripts/package-concord.sh "$Target-$Arch" "PattN-$Target-$Arch/bin"
+
     - name: Bundle FDeghy geo files and Iran rule-sets
       run: |
         set -euo pipefail
