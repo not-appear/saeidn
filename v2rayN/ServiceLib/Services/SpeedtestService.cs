@@ -138,41 +138,61 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         }
     }
 
-    private async Task<List<ServerTestItem>> GetClearItem(ESpeedActionType actionType, List<ProfileItem> selecteds)
+    // SaeidN: which of the requested profiles can actually be tested.
+    // Decide from the stored profile, not the row snapshot: a snapshot can
+    // carry Port 0 / a stale type (e.g. after a backup restore) while the
+    // stored profile is fine, and filtering on the snapshot silently
+    // skipped every server — the test "completed" instantly with no delays.
+    public static List<(ProfileItem Snapshot, ProfileItem Profile, int QueueNum)> SelectTestable(
+        List<ProfileItem> selecteds, IReadOnlyDictionary<string, ProfileItem> profileMap)
     {
-        var lstSelected = new List<ServerTestItem>(selecteds.Count);
-        var ids = selecteds.Where(it => !it.IndexId.IsNullOrEmpty()
-            && it.ConfigType != EConfigType.Custom
-            // PattN: an Aether profile left to the scanner has no port and is tested all the same (critique 21)
-            && (it.ConfigType.IsComplexType() || it.Port > 0 || it.ConfigType == EConfigType.Aether))
-            .Select(it => it.IndexId)
-            .ToList();
-        var profileMap = await ConfigDbQuery.GetProfileItemsByIndexIdsAsMap(ids);
+        var result = new List<(ProfileItem, ProfileItem, int)>(selecteds.Count);
         for (var i = 0; i < selecteds.Count; i++)
         {
             var it = selecteds[i];
-            if (it.ConfigType == EConfigType.Custom)
+            var profile = it.IndexId.IsNotEmpty()
+                ? profileMap.GetValueOrDefault(it.IndexId, it)
+                : it;
+            if (profile.ConfigType == EConfigType.Custom)
             {
                 continue;
             }
 
             // PattN: but an Aether profile left to the scanner (critique 21)
-            if (!it.ConfigType.IsComplexType() && it.Port <= 0 && it.ConfigType != EConfigType.Aether)
+            if (!profile.ConfigType.IsComplexType() && profile.Port <= 0 && profile.ConfigType != EConfigType.Aether)
             {
                 continue;
             }
 
-            var profile = profileMap.GetValueOrDefault(it.IndexId, it);
-            lstSelected.Add(new ServerTestItem()
+            result.Add((it, profile, i));
+        }
+        return result;
+    }
+
+    private async Task<List<ServerTestItem>> GetClearItem(ESpeedActionType actionType, List<ProfileItem> selecteds)
+    {
+        var ids = selecteds.Where(it => !it.IndexId.IsNullOrEmpty())
+            .Select(it => it.IndexId)
+            .ToList();
+        var profileMap = await ConfigDbQuery.GetProfileItemsByIndexIdsAsMap(ids);
+        var lstSelected = SelectTestable(selecteds, profileMap)
+            .Select(t => new ServerTestItem()
             {
-                IndexId = it.IndexId,
-                Address = it.Address,
-                Port = it.Port,
-                ConfigType = it.ConfigType,
-                QueueNum = i,
-                Profile = profile,
-                CoreType = AppManager.Instance.GetCoreType(profile, it.ConfigType),
-            });
+                IndexId = t.Profile.IndexId,
+                Address = t.Profile.Address,
+                Port = t.Profile.Port,
+                ConfigType = t.Profile.ConfigType,
+                QueueNum = t.QueueNum,
+                Profile = t.Profile,
+                CoreType = AppManager.Instance.GetCoreType(t.Profile, t.Profile.ConfigType),
+            })
+            .ToList();
+
+        // SaeidN: never report a silent instant "completed" when every
+        // requested server was filtered out.
+        if (lstSelected.Count == 0 && selecteds.Count > 0)
+        {
+            await UpdateFunc("", ResUI.SpeedtestingSkip);
         }
 
         //clear test result

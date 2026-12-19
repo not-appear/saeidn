@@ -296,10 +296,14 @@ public partial class MainWindowViewModel : MyReactiveObject
 
         #endregion AppEvents
 
+        // SaeidN: not SubscribeAsync — that queues every request and runs
+        // each full profile-list load in turn, so rapid group switching
+        // stacked up renders and looked like a hang. The coalescer is
+        // latest-wins; just hand it the request.
         ProfilesViewModel.RefreshServersRequested
             .AsObservable()
             .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .SubscribeAsync(async _ => await RefreshServersDispatcherAsync());
+            .Subscribe(_ => _ = RefreshServersDispatcherAsync());
 
         var vmReloadRequestedList = new List<IObservable<RxVoid>>
         {
@@ -432,7 +436,14 @@ public partial class MainWindowViewModel : MyReactiveObject
     {
         // SaeidN: latest-wins; the heavy profile load runs off the UI thread
         // inside RefreshServersBiz, only the collection swap is marshalled.
-        await RefreshCoalescer.RequestAsync();
+        try
+        {
+            await RefreshCoalescer.RequestAsync();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("RefreshServersDispatcherAsync", ex);
+        }
     }
 
     private async Task RefreshSubscriptions()
