@@ -414,7 +414,11 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     #region Servers && Groups
 
-    private readonly SemaphoreSlim _refreshServersSemaphore = new(1, 1);
+    // SaeidN: coalesce refresh storms (10k+ profiles): requests during a
+    // refresh collapse into one extra refresh instead of queueing each.
+    private CoalescingRunner? _refreshCoalescer;
+
+    private CoalescingRunner RefreshCoalescer => _refreshCoalescer ??= new CoalescingRunner(RefreshServers);
 
     private async Task RefreshServers()
     {
@@ -426,22 +430,9 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     private async Task RefreshServersDispatcherAsync()
     {
-        //await Observable.Start(async () => await RefreshServers(), RxSchedulers.MainThreadScheduler);
-        await _refreshServersSemaphore.WaitAsync();
-        try
-        {
-            await Signal.FromAsync(async () =>
-            {
-                await RefreshServers();
-                return RxVoid.Default;
-            })
-                .SubscribeOn(RxSchedulers.MainThreadScheduler)
-                .ToTask();
-        }
-        finally
-        {
-            _refreshServersSemaphore.Release();
-        }
+        // SaeidN: latest-wins; the heavy profile load runs off the UI thread
+        // inside RefreshServersBiz, only the collection swap is marshalled.
+        await RefreshCoalescer.RequestAsync();
     }
 
     private async Task RefreshSubscriptions()

@@ -23,6 +23,11 @@ public sealed class SQLiteHelper
         return _db.CreateTable<T>();
     }
 
+    public int Execute(string sql)
+    {
+        return _db.Execute(sql);
+    }
+
     public async Task<int> InsertAllAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(IEnumerable<T> models)
     {
         var count = 0;
