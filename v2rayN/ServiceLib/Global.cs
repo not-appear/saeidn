@@ -925,6 +925,7 @@ public class Global
         // PattN: the fork, not upstream CluvexStudio/Aether: only the fork's core takes --psiphon-server-entries,
         // --api-address, --api-sni and --api-host
         { ECoreType.aether, "patterniha/Aether" },
+        { ECoreType.concord, "concord-net/concord" }, // SaeidN: experimental
     };
 
     public static readonly List<string> OtherGeoUrls =
