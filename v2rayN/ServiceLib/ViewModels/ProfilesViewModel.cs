@@ -24,6 +24,11 @@ public partial class ProfilesViewModel : MyReactiveObject
     // statistics updates over 10k+ rows are O(1) instead of a linear scan.
     private Dictionary<string, ProfileItemModel> _profileByIndexId = new();
 
+    // SaeidN: generation of the latest profile-list load. Picking groups in
+    // quick succession supersedes earlier loads; a superseded load must not
+    // swap (and re-render thousands of rows) only to be replaced at once.
+    private int _refreshGeneration;
+
     #endregion private prop
 
     #region ObservableCollection
@@ -443,13 +448,26 @@ public partial class ProfilesViewModel : MyReactiveObject
     {
         // SaeidN: snapshot the inputs, load + join off the UI thread (10k+
         // rows froze the window), then swap the collection on the UI thread.
+        // A newer selection supersedes this load: drop its result instead of
+        // rendering thousands of rows that are already stale.
+        var generation = Interlocked.Increment(ref _refreshGeneration);
         var subId = _config.SubIndexId;
         var filter = _serverFilter;
         var indexId = _config.IndexId;
+        var stopwatch = Stopwatch.StartNew();
         var lstModel = await Task.Run(() => GetProfileItemsEx(subId, filter, indexId)).ConfigureAwait(false);
+        var loadMs = stopwatch.ElapsedMilliseconds;
+        if (generation != Volatile.Read(ref _refreshGeneration))
+        {
+            return;
+        }
 
         await Signal.FromAsync(async () =>
             {
+                if (generation != Volatile.Read(ref _refreshGeneration))
+                {
+                    return RxVoid.Default;
+                }
                 ProfileItems.ReplaceRange(lstModel ?? []);
                 _profileByIndexId = (lstModel ?? [])
                     .Where(t => t.IndexId.IsNotEmpty())
@@ -471,6 +489,17 @@ public partial class ProfilesViewModel : MyReactiveObject
             .SubscribeOn(RxSchedulers.MainThreadScheduler)
             .ToTask()
             .ConfigureAwait(false);
+
+        if (generation != Volatile.Read(ref _refreshGeneration))
+        {
+            return;
+        }
+        // SaeidN: make a slow group switch diagnosable from the log.
+        if (stopwatch.ElapsedMilliseconds > 500)
+        {
+            Logging.SaveLog(
+                $"ProfilesViewModel RefreshServersBiz rows={lstModel?.Count ?? 0} loadMs={loadMs} totalMs={stopwatch.ElapsedMilliseconds}");
+        }
 
         await DispatcherRefreshServersBizInteraction.HandleSafe(RxVoid.Default);
     }
