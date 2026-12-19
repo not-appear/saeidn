@@ -2892,4 +2892,52 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   <data name="TbRuleFieldAll" xml:space="preserve">
     <value>All</value>
   </data>
+  <data name="TbSmartSelect" xml:space="preserve">
+    <value>Smart select</value>
+  </data>
+  <data name="TbSmartSelectHint" xml:space="preserve">
+    <value>Real-test the top candidates of the current group and connect to the best working one</value>
+  </data>
+  <data name="TbSmartAuto" xml:space="preserve">
+    <value>Auto-fallback</value>
+  </data>
+  <data name="TbIranPreset" xml:space="preserve">
+    <value>Iran preset</value>
+  </data>
+  <data name="TbIranPresetHint" xml:space="preserve">
+    <value>Iranian/banking/government sites direct, everything else via proxy. Turn off to restore the previous routing</value>
+  </data>
+  <data name="MsgSmartBusy" xml:space="preserve">
+    <value>Smart select is already running</value>
+  </data>
+  <data name="MsgSmartNoProfiles" xml:space="preserve">
+    <value>Smart select: no profiles in the current group</value>
+  </data>
+  <data name="MsgSmartTesting" xml:space="preserve">
+    <value>Smart select: real-testing {0} top candidates...</value>
+  </data>
+  <data name="MsgSmartNoneWorking" xml:space="preserve">
+    <value>Smart select: none of the tested candidates carried traffic</value>
+  </data>
+  <data name="MsgSmartConnected" xml:space="preserve">
+    <value>Smart select connected: {0} ({1} ms)</value>
+  </data>
+  <data name="MsgSmartFailed" xml:space="preserve">
+    <value>Smart select failed (see log)</value>
+  </data>
+  <data name="MsgSmartFallback" xml:space="preserve">
+    <value>Connection stopped carrying traffic; smart fallback is switching...</value>
+  </data>
+  <data name="MsgIranPresetOn" xml:space="preserve">
+    <value>Iran preset on: Iranian/banking/government direct, rest via proxy</value>
+  </data>
+  <data name="MsgIranPresetOff" xml:space="preserve">
+    <value>Iran preset off: previous routing restored</value>
+  </data>
+  <data name="MsgIranPresetOffNoPrevious" xml:space="preserve">
+    <value>Iran preset off (no previous routing to restore)</value>
+  </data>
+  <data name="MsgIranPresetCustom" xml:space="preserve">
+    <value>Iran preset set for normal profiles, but the current Custom profile keeps its own routing (not applied to it)</value>
+  </data>
 </root>
