@@ -95,7 +95,10 @@ public class SaeidNTrafficPathTests : CoreConfigV2rayServiceTestsBase
             && ((JsonArray)t["process"]!).Select(p => p!.GetValue<string>()).Contains("firefox.exe"))
             .Should().BeTrue();
 
-        var last = (JsonObject)rules[^1]!;
-        await last["outboundTag"]!.GetValue<string>().Should().BeEqualTo(Global.ProxyTag);
+        // Final outbound is proxy: generation omits the catch-all rule and
+        // Xray falls through to the first outbound, which must be proxy.
+        await ((JsonObject)outbounds[0]!)["tag"]!.GetValue<string>().Should().BeEqualTo(Global.ProxyTag);
+        await rules.OfType<JsonObject>().Any(t =>
+            t["outboundTag"]?.GetValue<string>() == Global.BlockTag).Should().BeFalse();
     }
 }
