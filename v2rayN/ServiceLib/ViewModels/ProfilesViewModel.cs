@@ -60,7 +60,13 @@ public partial class ProfilesViewModel : MyReactiveObject
         get => SelectedSub;
         set
         {
-            if (value != null)
+            // SaeidN: ignore no-op sets. The dropdown binding and the
+            // restore-on-close path can set the same group repeatedly;
+            // each set re-notified and re-bound the combo, spinning the
+            // UI thread into a complete hang on selection.
+            if (value != null && !ReferenceEquals(value, SelectedSub)
+                && !(value.Id.IsNullOrEmpty() && SelectedSub?.Id.IsNullOrEmpty() == true)
+                && value.Id != SelectedSub?.Id)
             {
                 SelectedSub = value;
             }
@@ -140,12 +146,14 @@ public partial class ProfilesViewModel : MyReactiveObject
            selectedSource => selectedSource != null && !selectedSource.IndexId.IsNullOrEmpty());
 
         this.WhenAnyValue(x => x.SelectedSub)
+            .DistinctUntilChanged()
             .Subscribe(_ =>
             {
                 this.RaisePropertyChanged(nameof(SelectedSubGroup));
                 this.RaisePropertyChanged(nameof(CanPinSelectedSub));
             });
         this.WhenAnyValue(x => x.SelectedSub)
+            .DistinctUntilChanged()
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty() && _config.SubIndexId != y.Id)
             .SubscribeAsync(async _ => await SubSelectedChangedAsync());
         this.WhenAnyValue(x => x.SelectedMoveToGroup)
