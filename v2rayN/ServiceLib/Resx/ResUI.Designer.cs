@@ -5626,6 +5626,69 @@ namespace ServiceLib.Resx {
         }
         
         /// <summary>
+        ///   SaeidN power button: Enable
+        /// </summary>
+        public static string TbPowerEnable {
+            get {
+                return ResourceManager.GetString("TbPowerEnable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   SaeidN power button: Disable
+        /// </summary>
+        public static string TbPowerDisable {
+            get {
+                return ResourceManager.GetString("TbPowerDisable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   SaeidN power button: Starting…
+        /// </summary>
+        public static string TbPowerStarting {
+            get {
+                return ResourceManager.GetString("TbPowerStarting", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   SaeidN power button: Stopping…
+        /// </summary>
+        public static string TbPowerStopping {
+            get {
+                return ResourceManager.GetString("TbPowerStopping", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   SaeidN power button: Core is running — click to disable
+        /// </summary>
+        public static string TbPowerToolTipOn {
+            get {
+                return ResourceManager.GetString("TbPowerToolTipOn", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   SaeidN power button: Core is stopped — click to enable
+        /// </summary>
+        public static string TbPowerToolTipOff {
+            get {
+                return ResourceManager.GetString("TbPowerToolTipOff", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   SaeidN power button: Core stopped
+        /// </summary>
+        public static string MsgCoreStopped {
+            get {
+                return ResourceManager.GetString("MsgCoreStopped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 FakeIP 的本地化字符串。
         /// </summary>
         public static string TbFakeIP {
