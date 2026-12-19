@@ -298,6 +298,27 @@ public class CoreManager
         return await RunProcess(coreInfo, fileName, true, false);
     }
 
+    // SaeidN: one short-lived core for a Custom profile's delay test,
+    // listening only on its test port (see GenerateCustomSpeedtestConfig).
+    public async Task<ProcessService?> LoadCoreConfigSpeedtestCustom(ServerTestItem testItem)
+    {
+        var initPort = AppManager.Instance.GetLocalPort(EInboundProtocol.speedtest);
+        var port = Utils.GetFreePort(initPort + testItem.QueueNum);
+        port = AetherPorts.Unreserved(port, AetherPorts.ListenPortOf(_config.CoreBasicItem.AetherListenPort));
+        testItem.Port = port;
+
+        var fileName = string.Format(Global.CoreSpeedtestConfigFileName, Utils.GetGuid(false));
+        var configPath = Utils.GetBinConfigPath(fileName);
+        var result = await CoreConfigHandler.GenerateCustomSpeedtestConfig(testItem.Profile, port, configPath);
+        if (result.Success != true)
+        {
+            await UpdateFunc(false, result.Msg);
+            return null;
+        }
+        var coreInfo = CoreInfoManager.Instance.GetCoreInfo(testItem.CoreType);
+        return await RunProcess(coreInfo, fileName, true, false);
+    }
+
     public async Task CoreStop()
     {
         // PattN: in its turn, as a new generation of the cores (critique 15)
