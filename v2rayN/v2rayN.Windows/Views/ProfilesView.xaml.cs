@@ -50,6 +50,7 @@ public partial class ProfilesView
             this.BindCommand(ViewModel, vm => vm.AddSubCmd, v => v.menuSubAdd).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.DeleteSubCmd, v => v.menuSubDelete).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.TogglePinSelectedSubCmd, v => v.btnPinSub).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.CanPinSelectedSub, v => v.btnPinSub.IsEnabled).DisposeWith(disposables);
 
             //servers delete
             this.BindCommand(ViewModel, vm => vm.EditServerCmd, v => v.menuEditServer).DisposeWith(disposables);
@@ -316,6 +317,12 @@ public partial class ProfilesView
 
     private void AutofitColumnWidth()
     {
+        // SaeidN: autofit measures every row; with 10k+ profiles that freezes
+        // the window, so keep the saved widths instead.
+        if (lstProfiles.Items.Count > 1000)
+        {
+            return;
+        }
         try
         {
             foreach (var it in lstProfiles.Columns)
