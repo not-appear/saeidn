@@ -58,6 +58,27 @@ public sealed class DiagnosticsService
         ct.ThrowIfCancellationRequested();
         await RunProxyChecksAsync(Report, ct).ConfigureAwait(false);
 
+        // SaeidN S8: feed the UDP verdict to smart select (deprioritize
+        // Hysteria2/TUIC/WireGuard when UDP is rejected but TCP works).
+        try
+        {
+            var udpFamilies = new[] { DiagFamily.Hysteria2, DiagFamily.Tuic, DiagFamily.WireGuard };
+            var udpResults = results.Where(r => udpFamilies.Any(f => r.Group == DiagGroups.Family(f))).ToList();
+            var tcpResults = results.Where(r => r.Group == DiagGroups.Family(DiagFamily.VlessReality)).ToList();
+            if (udpResults.Count > 0)
+            {
+                var smart = ConfigTextHandler.Config.SmartItem ??= new SmartItem();
+                smart.UdpBlocked = udpResults.All(r => r.Status == DiagStatus.Fail)
+                                   && tcpResults.Any(r => r.Status == DiagStatus.Ok);
+                smart.UdpVerdictUtc = DateTime.UtcNow;
+                await ConfigTextHandler.SaveConfig().ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Diagnostics UDP verdict", ex);
+        }
+
         return results;
     }
 

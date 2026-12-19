@@ -127,6 +127,32 @@
                     VerticalAlignment="Center"
                     Content="{x:Static resx:ResUI.TbDiagnostics}"
                     ToolTip.Tip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
+                <!-- SaeidN S8: smart select + auto-fallback + Iran preset -->
+                <Button
+                    x:Name="btnSmartSelect"
+                    Margin="{StaticResource Margin4}"
+                    VerticalAlignment="Center"
+                    Content="{x:Static resx:ResUI.TbSmartSelect}"
+                    ToolTip.Tip="{x:Static resx:ResUI.TbSmartSelectHint}" />
+                <TextBlock
+                    Margin="{StaticResource MarginLr8}"
+                    VerticalAlignment="Center"
+                    Text="{x:Static resx:ResUI.TbSmartAuto}" />
+                <ToggleSwitch
+                    x:Name="togSmartAuto"
+                    Margin="{StaticResource Margin4}"
+                    VerticalAlignment="Center"
+                    Theme="{DynamicResource SimpleToggleSwitch}" />
+                <TextBlock
+                    Margin="{StaticResource MarginLr8}"
+                    VerticalAlignment="Center"
+                    Text="{x:Static resx:ResUI.TbIranPreset}" />
+                <ToggleSwitch
+                    x:Name="togIranPreset"
+                    Margin="{StaticResource Margin4}"
+                    VerticalAlignment="Center"
+                    Theme="{DynamicResource SimpleToggleSwitch}"
+                    ToolTip.Tip="{x:Static resx:ResUI.TbIranPresetHint}" />
             </StackPanel>
 
             <StackPanel
