@@ -2,7 +2,8 @@ namespace ServiceLib.Handler.Builder;
 
 // SaeidN: current Xray (patterniha v26.12.15+) removed the legacy nested
 // outbound settings (settings.vnext[].users[] for VLESS/VMess and
-// settings.servers[] for Trojan/Shadowsocks/SOCKS/HTTP). Normal profiles
+// settings.servers[] for Trojan/Shadowsocks; SOCKS/HTTP keep servers[]).
+// Normal profiles
 // already emit flat settings, but verbatim custom configs/outbounds can
 // still carry the nested form and then the core refuses to start. Flatten
 // the first nested entry into settings, preserving unknown fields and never
@@ -16,7 +17,7 @@ public static class LegacyOutboundMigrator
 
     private static readonly HashSet<string> ServersProtocols = new(StringComparer.OrdinalIgnoreCase)
     {
-        "trojan", "shadowsocks", "ss", "socks", "http",
+        "trojan", "shadowsocks", "ss",
     };
 
     /// <summary>Returns the migrated config, or the input unchanged when
