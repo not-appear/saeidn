@@ -108,7 +108,16 @@ public class ProcessService : IDisposable
             }
             catch { }
 
-            await Task.Delay(100);
+            // SaeidN: wait until the core is really gone; starting the
+            // next core while this one still holds the local port made
+            // TUN-mode restarts die on bind ("Only one usage of each
+            // socket address...").
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await _process.WaitForExitAsync(cts.Token);
+            }
+            catch { }
         }
         catch (Exception ex)
         {

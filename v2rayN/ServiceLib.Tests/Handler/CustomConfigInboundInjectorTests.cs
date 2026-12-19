@@ -111,6 +111,49 @@ public class CustomConfigInboundInjectorTests
     }
 
     [Test]
+    public async Task StringPortOnLocalPort_NotDuplicatedInTunMode()
+    {
+        // Xray accepts "10808" as a string; missing it added a second
+        // inbound on the same port and the core died on bind in TUN mode.
+        const string config = """
+            { "inbounds": [{ "tag": "socks", "port": "10808", "protocol": "socks" }],
+              "outbounds": [
+                { "tag": "proxy", "protocol": "hysteria2" },
+                { "tag": "direct", "protocol": "freedom" } ] }
+            """;
+
+        var result = CustomConfigInboundInjector.Inject(config, 10808, true, 1500, null);
+        var inbounds = (JsonArray)Parse(result)["inbounds"]!;
+
+        await inbounds.OfType<JsonObject>()
+            .Count(t => t["port"]?.GetValue<int>() == 10808).Should().BeEqualTo(1);
+        await inbounds.OfType<JsonObject>().Any(t => t["protocol"]!.GetValue<string>() == "tun")
+            .Should().BeTrue();
+    }
+
+    [Test]
+    public async Task DuplicateLocalPortAndTunInbounds_Removed()
+    {
+        const string config = """
+            { "inbounds": [
+                { "tag": "socks", "port": 10808, "protocol": "socks" },
+                { "tag": "http", "port": 10808, "protocol": "http" },
+                { "tag": "tun", "protocol": "tun", "settings": { "name": "xray0" } },
+                { "tag": "tun2", "protocol": "tun", "settings": { "name": "xray0" } } ],
+              "outbounds": [
+                { "tag": "proxy", "protocol": "freedom" },
+                { "tag": "direct", "protocol": "freedom" } ] }
+            """;
+
+        var result = CustomConfigInboundInjector.Inject(config, 10808, true, 1500, null);
+        var inbounds = (JsonArray)Parse(result)["inbounds"]!;
+
+        await inbounds.Count.Should().BeEqualTo(2);
+        await inbounds.OfType<JsonObject>()
+            .Count(t => t["protocol"]!.GetValue<string>() == "tun").Should().BeEqualTo(1);
+    }
+
+    [Test]
     public async Task Unparseable_Unchanged()
     {
         var result = CustomConfigInboundInjector.Inject("not json", 10808, true, 9000, ["firefox.exe"]);
