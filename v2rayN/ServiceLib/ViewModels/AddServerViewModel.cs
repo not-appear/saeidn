@@ -623,7 +623,11 @@ public partial class AddServerViewModel : MyReactiveObject, ICloseable
         // the cipherSuites and curvePreferences rules only for a profile Xray runs (X1): the core chosen here, or the one the
         // settings give its type, as AppManager.GetCoreType finds it
         var runCore = CoreType.IsNullOrEmpty()
-            ? _config.CoreTypeItem?.FirstOrDefault(it => it.ConfigType == SelectedSource.ConfigType)?.CoreType ?? ECoreType.Xray
+            // SaeidN S10: the same auto protocol -> core resolution a connect
+            // uses, from this editor's config (not the app-wide one)
+            ? CoreRouting.Resolve(SelectedSource.CoreType,
+                _config.CoreTypeItem?.FirstOrDefault(it => it.ConfigType == SelectedSource.ConfigType)?.CoreType,
+                SelectedSource.ConfigType, SelectedSource.GetNetwork()).Core
             : Enum.Parse<ECoreType>(CoreType);
         var tlsError = TlsSettingsCheck.Validate(SelectedSource, _config.CoreBasicItem.DefFingerprint, runCore) switch
         {
