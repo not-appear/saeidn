@@ -30,17 +30,20 @@ public partial class CoreConfigV2rayService
                 }
                 // SaeidN: per-app bypass - listed apps go direct (their DNS still goes to the
                 // DNS outbound, like the manual Process rule Saeid tested on PattN)
-                if (_config.PerAppItem is { Enabled: true } && _config.PerAppItem.Apps is { Count: > 0 })
+                var perAppApps = _config.PerAppItem is { Enabled: true }
+                    ? _config.PerAppItem.Apps?.Where(t => t.IsNotEmpty()).ToList() ?? []
+                    : [];
+                if (perAppApps.Count > 0)
                 {
                     _coreConfig.routing.rules.Add(new()
                     {
                         port = "53",
-                        process = _config.PerAppItem.Apps,
+                        process = perAppApps,
                         outboundTag = Global.DnsOutboundTag,
                     });
                     _coreConfig.routing.rules.Add(new()
                     {
-                        process = _config.PerAppItem.Apps,
+                        process = perAppApps,
                         outboundTag = Global.DirectTag,
                     });
                 }

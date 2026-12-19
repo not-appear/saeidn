@@ -2,13 +2,15 @@ namespace ServiceLib.Handler.Builder;
 
 // SaeidN: a verbatim custom config (e.g. a full config that came from a
 // phone subscription through the backup converter) carries whatever
-// inbounds its author wrote — often no mixed inbound on the app's local
-// port and never a TUN inbound. The core then starts and even answers a
-// delay test, but system-proxy and TUN traffic has nowhere to enter, so
-// nothing opens. PattNG injects the TUN inbound into custom configs on
-// the phone; do the same here for the mixed and TUN inbounds, plus the
-// Per-App direct rule, without touching the config's own outbounds,
-// routing or DNS.
+// inbounds its author wrote. The typical phone template has one socks-only
+// inbound on 10808 and no usable TUN inbound: the core starts and the
+// SOCKS availability check answers, but browsers speak HTTP proxy to the
+// system-proxy port and TUN traffic has nowhere to enter, so nothing
+// opens in either mode. PattNG injects the TUN inbound into custom
+// configs on the phone; do the equivalent here — upgrade/add the mixed
+// inbound, normalize/add the TUN inbound, ensure the DNS outbound and the
+// TUN self-protection/Per-App rules — without touching the config's own
+// outbounds or its routing beyond prepending those rules.
 public static class CustomConfigInboundInjector
 {
     /// <summary>Returns the config with the app's inbounds ensured, or the
@@ -33,80 +35,90 @@ public static class CustomConfigInboundInjector
                 inbounds = [];
                 root["inbounds"] = inbounds;
             }
-
+            var useFakeDns = UsesFakeDns(root);
             var changed = false;
-            if (!inbounds.OfType<JsonObject>().Any(IsLocalProxyInbound(localPort)))
+
+            // Local proxy inbound: browsers need HTTP proxy on this port,
+            // so a socks/http-only inbound there is upgraded to mixed in
+            // place (a second inbound would bind-conflict).
+            var local = inbounds.OfType<JsonObject>().FirstOrDefault(IsLocalProxyInbound(localPort));
+            if (local == null)
             {
-                inbounds.Add(new JsonObject
+                local = new JsonObject
                 {
                     ["tag"] = "socks",
                     ["port"] = localPort,
                     ["listen"] = "127.0.0.1",
                     ["protocol"] = "mixed",
                     ["settings"] = new JsonObject { ["udp"] = true },
-                    ["sniffing"] = new JsonObject
-                    {
-                        ["enabled"] = true,
-                        ["destOverride"] = new JsonArray("http", "tls", "quic"),
-                    },
-                });
+                    ["sniffing"] = Sniffing(useFakeDns),
+                };
+                inbounds.Add(local);
                 changed = true;
             }
-
-            if (tunEnabled && !inbounds.OfType<JsonObject>().Any(t =>
-                    string.Equals(Str(t, "protocol"), "tun", StringComparison.OrdinalIgnoreCase)))
+            else if (!string.Equals(Str(local, "protocol"), "mixed", StringComparison.OrdinalIgnoreCase))
             {
-                inbounds.Add(new JsonObject
+                local["protocol"] = "mixed";
+                var settings = local["settings"] as JsonObject;
+                if (settings == null)
                 {
-                    ["tag"] = "tun",
-                    ["protocol"] = "tun",
-                    ["settings"] = new JsonObject
-                    {
-                        ["name"] = "xray_tun",
-                        ["MTU"] = tunMtu > 0 ? tunMtu : 9000,
-                        ["gateway"] = new JsonArray("172.18.0.1/30"),
-                        ["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0"),
-                        ["autoOutboundsInterface"] = "auto",
-                    },
-                    ["sniffing"] = new JsonObject
-                    {
-                        ["enabled"] = true,
-                        ["destOverride"] = new JsonArray("http", "tls", "quic"),
-                    },
-                });
+                    settings = new JsonObject();
+                    local["settings"] = settings;
+                }
+                settings["udp"] = true;
                 changed = true;
+            }
+            changed |= EnsureFakeDnsSniffing(local, useFakeDns);
 
-                // Per-App bypass for the injected TUN: listed apps go direct,
-                // when the config has a direct outbound to send them to.
-                if (perAppApps is { Count: > 0 } && HasOutbound(root, Global.DirectTag))
+            if (tunEnabled)
+            {
+                var tun = inbounds.OfType<JsonObject>().FirstOrDefault(t =>
+                    string.Equals(Str(t, "protocol"), "tun", StringComparison.OrdinalIgnoreCase));
+                if (tun == null)
                 {
-                    var routing = root["routing"] as JsonObject;
-                    if (routing == null)
-                    {
-                        routing = new JsonObject();
-                        root["routing"] = routing;
-                    }
-                    var rules = routing["rules"] as JsonArray;
-                    if (rules == null)
-                    {
-                        rules = [];
-                        routing["rules"] = rules;
-                    }
-                    var apps = new JsonArray();
-                    foreach (var app in perAppApps.Where(t => t.IsNotEmpty()))
-                    {
-                        apps.Add(app);
-                    }
-                    if (apps.Count > 0)
-                    {
-                        rules.Insert(0, new JsonObject
-                        {
-                            ["type"] = "field",
-                            ["process"] = apps,
-                            ["outboundTag"] = Global.DirectTag,
-                        });
-                        changed = true;
-                    }
+                    tun = new JsonObject { ["tag"] = "tun", ["protocol"] = "tun" };
+                    inbounds.Add(tun);
+                    changed = true;
+                }
+                // Normalize an Android TUN inbound (name/MTU only, no
+                // gateway or routes) into one Windows can route into.
+                var settings = tun["settings"] as JsonObject;
+                if (settings == null)
+                {
+                    settings = new JsonObject();
+                    tun["settings"] = settings;
+                }
+                changed |= SetIfMissing(settings, "name", "xray_tun");
+                if (settings["gateway"] is not JsonArray { Count: > 0 })
+                {
+                    settings["gateway"] = new JsonArray("172.18.0.1/30");
+                    changed = true;
+                }
+                if (settings["autoSystemRoutingTable"] is not JsonArray { Count: > 0 })
+                {
+                    settings["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0");
+                    changed = true;
+                }
+                changed |= SetIfMissing(settings, "autoOutboundsInterface", "auto");
+                if (tunMtu > 0 && settings["MTU"] == null)
+                {
+                    settings["MTU"] = tunMtu;
+                    changed = true;
+                }
+                if (tun["sniffing"] == null)
+                {
+                    tun["sniffing"] = Sniffing(useFakeDns);
+                    changed = true;
+                }
+                changed |= EnsureFakeDnsSniffing(tun, useFakeDns);
+
+                try
+                {
+                    changed |= EnsureTunRules(root, perAppApps);
+                }
+                catch
+                {
+                    // Inbounds alone still restore traffic; rules are a bonus.
                 }
             }
 
@@ -125,6 +137,139 @@ public static class CustomConfigInboundInjector
             // Never break config generation: verbatim is the old behaviour.
             return configContent;
         }
+    }
+
+    // DNS hijack + self-protection + Per-App rules at the top of routing,
+    // mirroring the normal TUN generation. Only added when the config has
+    // the outbounds they point at; the dns outbound is ensured.
+    private static bool EnsureTunRules(JsonObject root, IReadOnlyList<string>? perAppApps)
+    {
+        var changed = false;
+        if (!HasOutbound(root, Global.DnsOutboundTag))
+        {
+            var outbounds = root["outbounds"] as JsonArray;
+            if (outbounds == null)
+            {
+                outbounds = [];
+                root["outbounds"] = outbounds;
+            }
+            outbounds.Add(new JsonObject
+            {
+                ["tag"] = Global.DnsOutboundTag,
+                ["protocol"] = "dns",
+                ["settings"] = new JsonObject { ["userLevel"] = 12 },
+            });
+            changed = true;
+        }
+
+        var routing = root["routing"] as JsonObject;
+        if (routing == null)
+        {
+            routing = new JsonObject();
+            root["routing"] = routing;
+        }
+        var rules = routing["rules"] as JsonArray;
+        if (rules == null)
+        {
+            rules = [];
+            routing["rules"] = rules;
+        }
+        if (rules.OfType<JsonObject>().Any(t =>
+                Str(t, "outboundTag") == Global.DnsOutboundTag && Str(t, "port") == "53"))
+        {
+            return changed;
+        }
+
+        var prepend = new List<JsonObject>
+        {
+            Rule(("port", "53"), ("process", Strings("xray/", "self/")), ("outboundTag", Global.DnsOutboundTag)),
+        };
+        if (HasOutbound(root, Global.DirectTag))
+        {
+            prepend.Add(Rule(("process", Strings("xray/", "self/")), ("outboundTag", Global.DirectTag)));
+        }
+        var apps = (perAppApps ?? []).Where(t => t.IsNotEmpty()).ToList();
+        if (apps.Count > 0 && HasOutbound(root, Global.DirectTag))
+        {
+            prepend.Add(Rule(("port", "53"), ("process", Strings(apps)), ("outboundTag", Global.DnsOutboundTag)));
+            prepend.Add(Rule(("process", Strings(apps)), ("outboundTag", Global.DirectTag)));
+        }
+        prepend.Add(Rule(("inboundTag", Strings("tun", "socks")), ("port", "53"),
+            ("outboundTag", Global.DnsOutboundTag)));
+
+        for (var i = prepend.Count - 1; i >= 0; i--)
+        {
+            rules.Insert(0, prepend[i]);
+        }
+        return true;
+    }
+
+    private static JsonObject Rule(params (string Key, JsonNode Value)[] fields)
+    {
+        var rule = new JsonObject { ["type"] = "field" };
+        foreach (var (key, value) in fields)
+        {
+            rule[key] = value;
+        }
+        return rule;
+    }
+
+    private static JsonArray Strings(params string[] values) => Strings(values.AsEnumerable());
+
+    private static JsonArray Strings(IEnumerable<string> values)
+    {
+        var array = new JsonArray();
+        foreach (var value in values)
+        {
+            array.Add(JsonValue.Create(value));
+        }
+        return array;
+    }
+
+    private static JsonObject Sniffing(bool useFakeDns)
+    {
+        var destOverride = new JsonArray("http", "tls", "quic");
+        if (useFakeDns)
+        {
+            destOverride.Add("fakedns");
+        }
+        return new JsonObject { ["enabled"] = true, ["destOverride"] = destOverride };
+    }
+
+    private static bool EnsureFakeDnsSniffing(JsonObject inbound, bool useFakeDns)
+    {
+        if (!useFakeDns || inbound["sniffing"] is not JsonObject sniffing)
+        {
+            return false;
+        }
+        var destOverride = sniffing["destOverride"] as JsonArray;
+        if (destOverride == null)
+        {
+            sniffing["destOverride"] = new JsonArray("fakedns");
+            return true;
+        }
+        if (destOverride.Any(t => t?.GetValue<string>() == "fakedns"))
+        {
+            return false;
+        }
+        destOverride.Add("fakedns");
+        return true;
+    }
+
+    private static bool UsesFakeDns(JsonObject root) =>
+        root["dns"] is JsonObject dns
+        && dns["servers"] is JsonArray servers
+        && servers.Any(t => t?.GetValue<string>() == "fakedns"
+            || (t is JsonObject server && Str(server, "address") == "fakedns"));
+
+    private static bool SetIfMissing(JsonObject obj, string key, string value)
+    {
+        if (obj[key] != null)
+        {
+            return false;
+        }
+        obj[key] = value;
+        return true;
     }
 
     private static Func<JsonObject, bool> IsLocalProxyInbound(int localPort) => inbound =>
