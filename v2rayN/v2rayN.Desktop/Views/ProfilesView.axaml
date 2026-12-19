@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:conv="using:v2rayN.Desktop.Converters"
+    xmlns:entities="clr-namespace:ServiceLib.Models.Entities;assembly=ServiceLib"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -33,7 +34,7 @@
                     ValueMemberBinding="{Binding Remarks}"
                     Watermark="{x:Static resx:ResUI.menuSubscription}">
                     <AutoCompleteBox.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="entities:SubItem">
                             <DockPanel MinWidth="240">
                                 <TextBlock
                                     Margin="8,0,0,0"
@@ -41,6 +42,14 @@
                                     DockPanel.Dock="Right"
                                     Opacity="0.55"
                                     Text="{Binding ServerCount}" />
+                                <PathIcon
+                                    Width="14"
+                                    Height="14"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Data="M16,9V4H17V2H7V4H8V9L6,11V13H11.2V22H12.8V13H18V11L16,9Z"
+                                    DockPanel.Dock="Right"
+                                    IsVisible="{Binding Pinned}" />
                                 <TextBlock
                                     VerticalAlignment="Center"
                                     Text="{Binding Remarks}"
@@ -57,31 +66,49 @@
                     </AutoCompleteBox.ContextMenu>
                 </AutoCompleteBox>
 
-                <!--  SaeidN: recently used groups, one-click switching (capped in the ViewModel)  -->
-                <ItemsControl
-                    x:Name="lstRecentGroup"
+                <!--  SaeidN: pin/unpin the selected group  -->
+                <Button
+                    x:Name="btnPinSub"
+                    Margin="{StaticResource MarginLr4}"
                     VerticalAlignment="Center"
-                    ItemsSource="{Binding RecentSubItems}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button
-                                MaxWidth="150"
-                                Margin="2,0"
-                                Padding="10,4"
-                                Command="{Binding DataContext.SelectSubCmd, ElementName=Root}"
-                                CommandParameter="{Binding}"
-                                CornerRadius="12"
-                                ToolTip.Tip="{Binding Remarks}">
-                                <TextBlock Text="{Binding Remarks}" TextTrimming="CharacterEllipsis" />
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    Classes="IconButton Success"
+                    ToolTip.Tip="{x:Static resx:ResUI.menuSubPin}">
+                    <PathIcon Data="M16,9V4H17V2H7V4H8V9L6,11V13H11.2V22H12.8V13H18V11L16,9Z" Opacity="{Binding SelectedSub.Pinned, Converter={x:Static conv:BoolOpacityConverter.Instance}}" />
+                </Button>
+
+                <!--  SaeidN: pinned groups stay visible; one row, scrolls if many  -->
+                <ScrollViewer
+                    MaxWidth="560"
+                    VerticalAlignment="Center"
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="lstPinnedGroup" ItemsSource="{Binding PinnedSubItems}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button
+                                    MaxWidth="150"
+                                    Margin="2,0"
+                                    Padding="10,4"
+                                    Command="{Binding DataContext.SelectSubCmd, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    CornerRadius="12"
+                                    ToolTip.Tip="{Binding Remarks}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Click="PinnedChipUnpin_Click" Header="{x:Static resx:ResUI.menuSubUnpin}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <TextBlock Text="{Binding Remarks}" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
 
                 <StackPanel Orientation="Horizontal">
                     <Button

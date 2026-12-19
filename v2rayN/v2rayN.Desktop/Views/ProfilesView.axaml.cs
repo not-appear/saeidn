@@ -58,6 +58,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             this.BindCommand(ViewModel, vm => vm.EditSubCmd, v => v.menuSubEdit).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.AddSubCmd, v => v.menuSubAdd).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.DeleteSubCmd, v => v.menuSubDelete).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.TogglePinSelectedSubCmd, v => v.btnPinSub).DisposeWith(disposables);
 
             //servers delete
             this.BindCommand(ViewModel, vm => vm.EditServerCmd, v => v.menuEditServer).DisposeWith(disposables);
@@ -246,6 +247,15 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
     //    var colName = ((MyDGTextColumn)colHeader.Column).ExName;
     //    ViewModel?.SortServer(colName);
     //}
+
+    // SaeidN: right-click a pinned chip to unpin it.
+    private void PinnedChipUnpin_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SubItem sub })
+        {
+            ViewModel?.TogglePinSubCmd.Execute(sub).Subscribe();
+        }
+    }
 
     private void menuSelectAll_Click(object? sender, RoutedEventArgs e)
     {

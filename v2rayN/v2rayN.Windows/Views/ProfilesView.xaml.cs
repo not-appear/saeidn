@@ -42,13 +42,14 @@ public partial class ProfilesView
             // SaeidN: searchable group dropdown + recent-group chips
             GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub);
             this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.RecentSubItems, v => v.lstRecentGroup.ItemsSource).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.PinnedSubItems, v => v.lstPinnedGroup.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.ServerFilter, v => v.txtServerFilter.Text).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.AddSubCmd, v => v.btnAddSub).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.EditSubCmd, v => v.btnEditSub).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.EditSubCmd, v => v.menuSubEdit).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.AddSubCmd, v => v.menuSubAdd).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.DeleteSubCmd, v => v.menuSubDelete).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.TogglePinSelectedSubCmd, v => v.btnPinSub).DisposeWith(disposables);
 
             //servers delete
             this.BindCommand(ViewModel, vm => vm.EditServerCmd, v => v.menuEditServer).DisposeWith(disposables);
@@ -296,6 +297,15 @@ public partial class ProfilesView
                     ViewModel?.ServerSpeedtestStop();
                     break;
             }
+        }
+    }
+
+    // SaeidN: right-click a pinned chip to unpin it.
+    private void PinnedChipUnpin_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SubItem sub })
+        {
+            ViewModel?.TogglePinSubCmd.Execute(sub).Subscribe();
         }
     }
 
