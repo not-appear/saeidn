@@ -16,7 +16,7 @@ public static class CustomConfigInboundInjector
     /// <summary>Returns the config with the app's inbounds ensured, or the
     /// input unchanged when it does not parse or nothing was missing.</summary>
     public static string Inject(string? configContent, int localPort, bool tunEnabled, int tunMtu,
-        IReadOnlyList<string>? perAppApps)
+        IReadOnlyList<string>? perAppApps, bool onlyLocalInbound = false)
     {
         if (configContent.IsNullOrEmpty())
         {
@@ -89,6 +89,19 @@ public static class CustomConfigInboundInjector
                 changed = true;
             }
             changed |= EnsureFakeDnsSniffing(local, useFakeDns);
+
+            if (onlyLocalInbound)
+            {
+                // Speedtest: the test core must bind only its test port;
+                // the config's own inbounds (e.g. 10808) would fight the
+                // running main core.
+                foreach (var other in inbounds.OfType<JsonObject>()
+                             .Where(t => !ReferenceEquals(t, local)).ToList())
+                {
+                    inbounds.Remove(other);
+                    changed = true;
+                }
+            }
 
             if (tunEnabled)
             {

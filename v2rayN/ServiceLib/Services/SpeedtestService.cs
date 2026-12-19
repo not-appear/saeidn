@@ -91,11 +91,16 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         var completedIds = new ConcurrentDictionary<string, byte>();
         // PattN: what needs an Aether core leaves the batch, and is tested one at a time after the rest (design 2.12.1)
         List<ServerTestItem> lstAether = [];
+        List<ServerTestItem> lstCustom = [];
 
         try
         {
             // PattN: inside the try, so that a failed lookup of the stored profiles is logged and shown as the run's failure
             lstAether = await AetherCandidates().TakeAsync(actionType, lstSelected);
+            // SaeidN: Custom profiles cannot batch into one generated
+            // config; test them one core each after the rest.
+            lstCustom = lstSelected.Where(it => it.ConfigType == EConfigType.Custom).ToList();
+            lstSelected = lstSelected.Where(it => it.ConfigType != EConfigType.Custom).ToList();
             switch (actionType)
             {
                 case ESpeedActionType.Tcping:
@@ -121,6 +126,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             }
             // PattN
             await RunAetherTestsAsync(actionType, lstAether, completedIds, ct);
+            await RunCustomTestsAsync(actionType, lstCustom, completedIds, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -129,6 +135,8 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
                 actionType, ResUI.SpeedtestingSkip).ConfigureAwait(false);
             // PattN: and those that need an Aether core
             await SetTestResultAsync(lstAether.Where(it => !completedIds.ContainsKey(it.IndexId)).ToList(),
+                actionType, ResUI.SpeedtestingSkip).ConfigureAwait(false);
+            await SetTestResultAsync(lstCustom.Where(it => !completedIds.ContainsKey(it.IndexId)).ToList(),
                 actionType, ResUI.SpeedtestingSkip).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -153,13 +161,12 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             var profile = it.IndexId.IsNotEmpty()
                 ? profileMap.GetValueOrDefault(it.IndexId, it)
                 : it;
-            if (profile.ConfigType == EConfigType.Custom)
-            {
-                continue;
-            }
-
+            // SaeidN: Custom profiles are testable too — a whole group can
+            // be Custom (phone backup), and skipping them left the group
+            // with no delay test at all. They run one core each.
             // PattN: but an Aether profile left to the scanner (critique 21)
-            if (!profile.ConfigType.IsComplexType() && profile.Port <= 0 && profile.ConfigType != EConfigType.Aether)
+            if (profile.ConfigType != EConfigType.Custom
+                && !profile.ConfigType.IsComplexType() && profile.Port <= 0 && profile.ConfigType != EConfigType.Aether)
             {
                 continue;
             }
@@ -229,6 +236,126 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
                     await UpdateFunc(it.IndexId, message, message);
                     break;
             }
+        }
+    }
+
+    // SaeidN: delay/real-delay/speed tests for Custom profiles. Each gets
+    // its own short-lived core running its full config with a mixed
+    // inbound on a test port; TCP ping dials the config's first outbound.
+    private async Task RunCustomTestsAsync(ESpeedActionType actionType, List<ServerTestItem> items,
+        ConcurrentDictionary<string, byte> completedIds, CancellationToken ct = default)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+        var concurrency = Math.Clamp(_config.SpeedTestItem.MixedConcurrencyCount, 1, 8);
+        var parallelOptions = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = concurrency,
+            CancellationToken = ct,
+        };
+        await Parallel.ForEachAsync(items, parallelOptions, async (it, innerCt) =>
+        {
+            ProcessService processService = null;
+            try
+            {
+                if (actionType == ESpeedActionType.Tcping
+                    && await TryCustomTcpingAsync(it, completedIds, innerCt))
+                {
+                    return;
+                }
+                if (it.CoreType is ECoreType.mihomo or ECoreType.concord or ECoreType.sing_box)
+                {
+                    // Clash/sing-box custom configs are not Xray JSON; the
+                    // injector cannot prepare them. Say so, don't fake it.
+                    Logging.SaveLog($"Speedtest: '{it.Profile.Remarks}' custom {it.CoreType} config is not delay-testable");
+                    await UpdateFunc(it.IndexId, ResUI.SpeedtestingSkip);
+                    completedIds.TryAdd(it.IndexId, 0);
+                    return;
+                }
+                processService = await CoreManager.Instance.LoadCoreConfigSpeedtestCustom(it);
+                if (processService is null)
+                {
+                    await UpdateFunc(it.IndexId, ResUI.FailedToRunCore);
+                    completedIds.TryAdd(it.IndexId, 0);
+                    return;
+                }
+                await Task.Delay(1000, innerCt);
+                switch (actionType)
+                {
+                    case ESpeedActionType.UdpTest:
+                        await DoUdpTest(it, completedIds, innerCt);
+                        break;
+                    case ESpeedActionType.Speedtest:
+                    case ESpeedActionType.Mixedtest:
+                        var delay = await DoRealPing(it, completedIds, innerCt);
+                        if (delay > 0)
+                        {
+                            await DoSpeedTest(it, completedIds, innerCt);
+                        }
+                        else
+                        {
+                            await UpdateFunc(it.IndexId, "", ResUI.SpeedtestingSkip);
+                        }
+                        break;
+                    default: // Tcping fallback and Realping
+                        await DoRealPing(it, completedIds, innerCt);
+                        break;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(_tag, ex);
+                await UpdateFunc(it.IndexId, ResUI.SpeedtestingSkip);
+                completedIds.TryAdd(it.IndexId, 0);
+            }
+            finally
+            {
+                if (processService != null)
+                {
+                    await processService.StopAsync();
+                }
+            }
+        });
+    }
+
+    private async Task<bool> TryCustomTcpingAsync(ServerTestItem it,
+        ConcurrentDictionary<string, byte> completedIds, CancellationToken ct)
+    {
+        try
+        {
+            var addressFileName = it.Profile.Address;
+            if (!File.Exists(addressFileName))
+            {
+                addressFileName = Utils.GetConfigPath(addressFileName);
+            }
+            if (!File.Exists(addressFileName))
+            {
+                return false;
+            }
+            var content = await File.ReadAllTextAsync(addressFileName, ct);
+            if (!CustomConfigEndpoint.TryGet(content, out var address, out var port))
+            {
+                return false;
+            }
+            var responseTime = await GetTcpingTime(address, port, ct);
+            ProfileExManager.Instance.SetTestDelay(it.IndexId, responseTime);
+            await UpdateFunc(it.IndexId, responseTime.ToString());
+            completedIds.TryAdd(it.IndexId, 0);
+            return true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
         }
     }
 
