@@ -100,7 +100,8 @@ jobs:
           macos-arm64)   asset=Xray-macos-arm64-v8a.zip ;;
           *) echo "::error::no Xray asset mapping for $Target-$Arch"; exit 1 ;;
         esac
-        wget -nv -O xray-core.zip "https://github.com/patterniha/Xray-core/releases/latest/download/$asset"
+        # SaeidN: pinned for reproducible packages (the in-app core updater still offers latest)
+        wget -nv -O xray-core.zip "https://github.com/patterniha/Xray-core/releases/download/v26.12.15/$asset"
         7z x -y -oxray-core xray-core.zip
         mkdir -p PattN-$Target-$Arch/bin/xray
         cp -f xray-core/xray* PattN-$Target-$Arch/bin/xray/
