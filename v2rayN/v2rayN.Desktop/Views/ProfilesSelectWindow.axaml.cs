@@ -9,6 +9,16 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
     {
         InitializeComponent();
 
+        // SaeidN: after searching the group dropdown without picking, show the
+        // real selected group again.
+        cmbGroup.LostFocus += (_, _) =>
+        {
+            if (ViewModel?.SelectedSub != null && cmbGroup.SelectedItem == null)
+            {
+                cmbGroup.SelectedItem = ViewModel.SelectedSub;
+                cmbGroup.Text = ViewModel.SelectedSub.Remarks;
+            }
+        };
         btnCancel.Click += (_, _) => Close();
         btnAutofitColumnWidth.Click += BtnAutofitColumnWidth_Click;
         txtServerFilter.KeyDown += TxtServerFilter_KeyDown;
@@ -22,7 +32,18 @@ public partial class ProfilesSelectWindow : WindowBase<ProfilesSelectViewModel>
             this.OneWayBind(ViewModel, vm => vm.ProfileItems, v => v.lstProfiles.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedProfile, v => v.lstProfiles.SelectedItem).DisposeWith(disposables);
 
-            this.Bind(ViewModel, vm => vm.SelectedSub, v => v.lstGroup.SelectedItem).DisposeWith(disposables);
+            // SaeidN: searchable group dropdown (ItemsSource in XAML);
+            // SelectedSubGroup ignores the transient null while typing.
+            this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.SelectedSub)
+                .Subscribe(sub =>
+                {
+                    if (sub != null && cmbGroup.Text != sub.Remarks)
+                    {
+                        cmbGroup.Text = sub.Remarks;
+                    }
+                })
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.ServerFilter, v => v.txtServerFilter.Text).DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.SaveCmd, v => v.btnSave).DisposeWith(disposables);

@@ -32,6 +32,21 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
     [Reactive]
     public partial SubItem SelectedSub { get; set; }
 
+    // SaeidN: binding target for the searchable group dropdown; typing a
+    // search can transiently null the control's selection, which must not
+    // clear the real selected group.
+    public SubItem SelectedSubGroup
+    {
+        get => SelectedSub;
+        set
+        {
+            if (value != null)
+            {
+                SelectedSub = value;
+            }
+        }
+    }
+
     [Reactive]
     public partial string ServerFilter { get; set; }
 
@@ -61,6 +76,8 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
             SelectFinish();
         });
 
+        this.WhenAnyValue(x => x.SelectedSub)
+            .Subscribe(_ => this.RaisePropertyChanged(nameof(SelectedSubGroup)));
         this.WhenAnyValue(x => x.SelectedSub)
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty() && _subIndexId != y.Id)
             .SubscribeAsync(async _ => await SubSelectedChangedAsync());
@@ -171,6 +188,9 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
     {
         var subItems = await ConfigDbQuery.SubItems();
         subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
+
+        // SaeidN: per-group server counts for the group selector dropdown.
+        await ConfigDbQuery.FillServerCounts(subItems);
 
         SubItems.ReplaceRange(subItems);
 
