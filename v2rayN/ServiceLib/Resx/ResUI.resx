@@ -2940,4 +2940,40 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   <data name="MsgIranPresetCustom" xml:space="preserve">
     <value>Iran preset set for normal profiles, but the current Custom profile keeps its own routing (not applied to it)</value>
   </data>
+  <data name="LvMirrorUrl" xml:space="preserve">
+    <value>Mirror URLs (fallback)</value>
+  </data>
+  <data name="MsgSubUpdateProgress" xml:space="preserve">
+    <value>Subscription update: {0}/{1} done ({2} ok, {3} failed)</value>
+  </data>
+  <data name="MsgSubUpdateFailedKeep" xml:space="preserve">
+    <value>update failed ({0}); keeping {1} existing profiles. Last success: {2}</value>
+  </data>
+  <data name="MsgSubUpdateUnchanged" xml:space="preserve">
+    <value>unchanged since last update, keeping {0} profiles</value>
+  </data>
+  <data name="MsgSubUpdateCancelled" xml:space="preserve">
+    <value>Subscription update cancelled; unfinished subscriptions keep their existing profiles</value>
+  </data>
+  <data name="MsgSubNever" xml:space="preserve">
+    <value>never</value>
+  </data>
+  <data name="menuKeepTop100" xml:space="preserve">
+    <value>Keep best 100 profiles of this group</value>
+  </data>
+  <data name="menuKeepTop200" xml:space="preserve">
+    <value>Keep best 200 profiles of this group</value>
+  </data>
+  <data name="MsgKeepTopConfirm" xml:space="preserve">
+    <value>Keep the best {0} profiles of this group and remove {1}? Ranking is by delay/health; the active and selected profiles are always kept. This cannot be undone.</value>
+  </data>
+  <data name="MsgKeepTopDone" xml:space="preserve">
+    <value>Kept {0} profiles, removed {1}</value>
+  </data>
+  <data name="MsgKeepTopNothing" xml:space="preserve">
+    <value>Nothing to prune: this group already has {0} profiles</value>
+  </data>
+  <data name="MsgDelayTestProgress" xml:space="preserve">
+    <value>Delay test: {0}/{1}</value>
+  </data>
 </root>

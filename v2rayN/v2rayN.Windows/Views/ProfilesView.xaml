@@ -246,6 +246,14 @@
                             x:Name="menuRemoveInvalidServerResult"
                             Height="{StaticResource MenuItemHeight}"
                             Header="{x:Static resx:ResUI.menuRemoveInvalidServerResult}" />
+                        <MenuItem
+                            x:Name="menuKeepTop100"
+                            Height="{StaticResource MenuItemHeight}"
+                            Header="{x:Static resx:ResUI.menuKeepTop100}" />
+                        <MenuItem
+                            x:Name="menuKeepTop200"
+                            Height="{StaticResource MenuItemHeight}"
+                            Header="{x:Static resx:ResUI.menuKeepTop200}" />
                         <Separator />
                         <MenuItem
                             x:Name="menuTcpingServer"

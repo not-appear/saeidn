@@ -209,6 +209,8 @@
                         <MenuItem x:Name="menuRemoveDuplicateServer" Header="{x:Static resx:ResUI.menuRemoveDuplicateServer}" />
                         <!--  PattN: no "Remove insecure configs": patterniha/Xray-core allows plain VLESS and Trojan to a public address  -->
                         <MenuItem x:Name="menuRemoveInvalidServerResult" Header="{x:Static resx:ResUI.menuRemoveInvalidServerResult}" />
+                        <MenuItem x:Name="menuKeepTop100" Header="{x:Static resx:ResUI.menuKeepTop100}" />
+                        <MenuItem x:Name="menuKeepTop200" Header="{x:Static resx:ResUI.menuKeepTop200}" />
                         <Separator />
                         <MenuItem
                             x:Name="menuTcpingServer"
