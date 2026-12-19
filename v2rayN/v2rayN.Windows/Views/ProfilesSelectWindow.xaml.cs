@@ -22,7 +22,7 @@ public partial class ProfilesSelectWindow
             this.Bind(ViewModel, vm => vm.SelectedProfile, v => v.lstProfiles.SelectedItem).DisposeWith(disposables);
 
             // SaeidN: searchable group dropdown
-            GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub);
+            GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.ServerFilter, v => v.txtServerFilter.Text).DisposeWith(disposables);
 
@@ -34,8 +34,11 @@ public partial class ProfilesSelectWindow
 
             ViewModel.ProfilesFocusInteraction.RegisterHandler(interaction =>
             {
-                lstProfiles.Focus();
+                // SaeidN: answer immediately; focus via the dispatcher (the
+                // handler may run off the UI thread — see ProfilesView).
                 interaction.SetOutput(RxVoid.Default);
+                Application.Current?.Dispatcher.BeginInvoke(
+                    () => lstProfiles.Focus(), DispatcherPriority.Background);
             }).DisposeWith(disposables);
         });
 

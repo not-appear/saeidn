@@ -40,7 +40,7 @@ public partial class ProfilesView
             this.Bind(ViewModel, vm => vm.SelectedProfile, v => v.lstProfiles.SelectedItem).DisposeWith(disposables);
 
             // SaeidN: searchable group dropdown + recent-group chips
-            GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub);
+            GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.PinnedSubItems, v => v.lstPinnedGroup.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.ServerFilter, v => v.txtServerFilter.Text).DisposeWith(disposables);
@@ -124,8 +124,13 @@ public partial class ProfilesView
 
             ViewModel.ProfilesFocusInteraction.RegisterHandler(interaction =>
             {
-                lstProfiles.Focus();
+                // SaeidN: answer immediately and focus via the dispatcher.
+                // The handler can be invoked off the UI thread; calling
+                // Focus() there throws before SetOutput and stalls the
+                // serialized selection pipeline behind this interaction.
                 interaction.SetOutput(RxVoid.Default);
+                Application.Current?.Dispatcher.BeginInvoke(
+                    () => lstProfiles.Focus(), DispatcherPriority.Background);
             }).DisposeWith(disposables);
 
             ViewModel.ShareServerInteraction.RegisterHandler(async interaction =>
@@ -179,12 +184,21 @@ public partial class ProfilesView
 
     public void RefreshServersBiz()
     {
+        var stopwatch = Stopwatch.StartNew();
         // SaeidN: ScrollIntoView deep into a 10k-row virtualized grid can
         // force measuring thousands of rows; only scroll for near rows.
         if (lstProfiles.SelectedIndex is > 0 and < 500)
         {
             lstProfiles.ScrollIntoView(lstProfiles.SelectedItem, null);
         }
+        // SaeidN: a Background-priority callback runs after pending render
+        // work, so this marker separates "swap done" from "grid rendered"
+        // in the log when a group switch hangs.
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            Logging.SaveLog(
+                $"ProfilesView renderDone rows={lstProfiles.Items.Count} ms={stopwatch.ElapsedMilliseconds}");
+        }, DispatcherPriority.Background);
     }
 
     private void LstProfiles_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)

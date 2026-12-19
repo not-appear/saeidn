@@ -69,3 +69,57 @@ public class ProfilesViewModelSelectedSubTests
         await ProfilesViewModel.ResolveSelectedSub(subs, null, null)!.Remarks.Should().BeEqualTo("All");
     }
 }
+
+// SaeidN: the group dropdown must only write back a genuinely different
+// group. Transient nulls (typing/filtering) and no-op re-sets (binding and
+// restore paths) fed the selection/text/filter loop that hung the app.
+public class ProfilesViewModelSubSelectionTests
+{
+    private static SubItem Sub(string? id) => new() { Id = id, Remarks = id ?? "All" };
+
+    [Test]
+    public async Task ShouldAcceptSubSelection_RejectsNullAndNoOps()
+    {
+        var all = Sub(null);
+        var a = Sub("a");
+        await ProfilesViewModel.ShouldAcceptSubSelection(a, null).Should().BeFalse();
+        await ProfilesViewModel.ShouldAcceptSubSelection(a, a).Should().BeFalse();
+        await ProfilesViewModel.ShouldAcceptSubSelection(a, Sub("a")).Should().BeFalse();
+        await ProfilesViewModel.ShouldAcceptSubSelection(all, Sub(null)).Should().BeFalse();
+        await ProfilesViewModel.ShouldAcceptSubSelection(null, all).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task ShouldAcceptSubSelection_AcceptsRealChanges()
+    {
+        var all = Sub(null);
+        var a = Sub("a");
+        await ProfilesViewModel.ShouldAcceptSubSelection(all, a).Should().BeTrue();
+        await ProfilesViewModel.ShouldAcceptSubSelection(a, all).Should().BeTrue();
+        await ProfilesViewModel.ShouldAcceptSubSelection(a, Sub("b")).Should().BeTrue();
+        await ProfilesViewModel.ShouldAcceptSubSelection(null, a).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task FeedbackStorm_ConvergesAfterOneAccept()
+    {
+        // Simulate binding + restore + currency all writing the picked
+        // group (and transient nulls) back repeatedly: exactly one accept.
+        var current = Sub("a");
+        var picked = Sub("b");
+        var accepts = 0;
+        for (var i = 0; i < 1000; i++)
+        {
+            foreach (var value in new SubItem?[] { picked, null, Sub("b"), picked })
+            {
+                if (ProfilesViewModel.ShouldAcceptSubSelection(current, value))
+                {
+                    current = value!;
+                    accepts++;
+                }
+            }
+        }
+        await accepts.Should().BeEqualTo(1);
+        await current.Id.Should().BeEqualTo("b");
+    }
+}
