@@ -303,7 +303,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         ProfilesViewModel.RefreshServersRequested
             .AsObservable()
             .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Subscribe(_ => _ = RefreshServersDispatcherAsync());
+            .Subscribe(_ => { _ = RefreshServersDispatcherAsync(); });
 
         var vmReloadRequestedList = new List<IObservable<RxVoid>>
         {
