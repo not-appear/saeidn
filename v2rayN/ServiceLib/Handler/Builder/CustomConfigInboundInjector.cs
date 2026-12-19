@@ -40,8 +40,18 @@ public static class CustomConfigInboundInjector
 
             // Local proxy inbound: browsers need HTTP proxy on this port,
             // so a socks/http-only inbound there is upgraded to mixed in
-            // place (a second inbound would bind-conflict).
+            // place (a second inbound would bind-conflict). Any other
+            // inbound already binding the local port — a duplicate proxy
+            // inbound, or one whose port is written as a string/range the
+            // old check missed — is removed, or the core dies on bind
+            // ("Only one usage of each socket address...") in TUN mode.
             var local = inbounds.OfType<JsonObject>().FirstOrDefault(IsLocalProxyInbound(localPort));
+            foreach (var duplicate in inbounds.OfType<JsonObject>()
+                         .Where(t => !ReferenceEquals(t, local) && BindsPort(t, localPort)).ToList())
+            {
+                inbounds.Remove(duplicate);
+                changed = true;
+            }
             if (local == null)
             {
                 local = new JsonObject
@@ -54,6 +64,16 @@ public static class CustomConfigInboundInjector
                     ["sniffing"] = Sniffing(useFakeDns),
                 };
                 inbounds.Add(local);
+                changed = true;
+            }
+            else if ((local["port"] as JsonValue)?.TryGetValue<int>(out var keptPort) != true || keptPort != localPort)
+            {
+                // String/range port: pin it to the local port as a number.
+                local["port"] = localPort;
+                if (!string.Equals(Str(local, "protocol"), "mixed", StringComparison.OrdinalIgnoreCase))
+                {
+                    local["protocol"] = "mixed";
+                }
                 changed = true;
             }
             else if (!string.Equals(Str(local, "protocol"), "mixed", StringComparison.OrdinalIgnoreCase))
@@ -74,6 +94,15 @@ public static class CustomConfigInboundInjector
             {
                 var tun = inbounds.OfType<JsonObject>().FirstOrDefault(t =>
                     string.Equals(Str(t, "protocol"), "tun", StringComparison.OrdinalIgnoreCase));
+                // Duplicate TUN inbounds fight over the same device name.
+                foreach (var duplicate in inbounds.OfType<JsonObject>()
+                             .Where(t => !ReferenceEquals(t, tun)
+                                 && string.Equals(Str(t, "protocol"), "tun", StringComparison.OrdinalIgnoreCase))
+                             .ToList())
+                {
+                    inbounds.Remove(duplicate);
+                    changed = true;
+                }
                 if (tun == null)
                 {
                     tun = new JsonObject { ["tag"] = "tun", ["protocol"] = "tun" };
@@ -273,12 +302,40 @@ public static class CustomConfigInboundInjector
     }
 
     private static Func<JsonObject, bool> IsLocalProxyInbound(int localPort) => inbound =>
-        (inbound["port"] as JsonValue)?.TryGetValue<int>(out var port) == true
-        && port == localPort
+        BindsPort(inbound, localPort)
         && Str(inbound, "protocol") is { } protocol
         && (protocol.Equals("mixed", StringComparison.OrdinalIgnoreCase)
             || protocol.Equals("socks", StringComparison.OrdinalIgnoreCase)
             || protocol.Equals("http", StringComparison.OrdinalIgnoreCase));
+
+    // Xray accepts the port as a number, a numeric string, or a range
+    // string ("10808-10810"); a phone template may use any of them, and
+    // missing one meant adding a second inbound on the same port.
+    private static bool BindsPort(JsonObject inbound, int localPort)
+    {
+        if (inbound["port"] is not JsonValue value)
+        {
+            return false;
+        }
+        if (value.TryGetValue<int>(out var port))
+        {
+            return port == localPort;
+        }
+        if (value.TryGetValue<double>(out var number))
+        {
+            return (int)number == localPort;
+        }
+        if (value.TryGetValue<string>(out var text) && text.IsNotEmpty())
+        {
+            var parts = text.Split('-', 2);
+            if (int.TryParse(parts[0].Trim(), out var from))
+            {
+                var to = parts.Length > 1 && int.TryParse(parts[1].Trim(), out var end) ? end : from;
+                return localPort >= from && localPort <= to;
+            }
+        }
+        return false;
+    }
 
     private static bool HasOutbound(JsonObject root, string tag) =>
         root["outbounds"] is JsonArray outbounds
