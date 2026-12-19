@@ -2095,6 +2095,24 @@ namespace ServiceLib.Resx {
         }
         
         /// <summary>
+        ///   SaeidN: pin a subscription group beside the selector.
+        /// </summary>
+        public static string menuSubPin {
+            get {
+                return ResourceManager.GetString("menuSubPin", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN: unpin a subscription group.
+        /// </summary>
+        public static string menuSubUnpin {
+            get {
+                return ResourceManager.GetString("menuSubUnpin", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   查找类似 Share 的本地化字符串。
         /// </summary>
         public static string menuSubShare {
