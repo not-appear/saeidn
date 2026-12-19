@@ -44,4 +44,8 @@ public class SubItem
     public int? OverridePort { get; set; }
 
     public string? PreResolver { get; set; }
+
+    // SaeidN: number of servers in this group, filled by the group selector; not stored.
+    [Ignore]
+    public int ServerCount { get; set; }
 }

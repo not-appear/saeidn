@@ -15,6 +15,36 @@ public class ConfigDbQuery
             .ToListAsync();
     }
 
+    // SaeidN: server count per subscription group, for the group selector dropdown.
+    public static async Task<List<SubProfileCount>> ProfileCountBySub()
+    {
+        return await SQLiteHelper.Instance.QueryAsync<SubProfileCount>(
+            "select Subid, count(*) as Count from ProfileItem group by Subid");
+    }
+
+    // SaeidN: fill SubItem.ServerCount in place; the first item is the
+    // synthetic "all groups" entry and gets the total. Decoration only.
+    public static async Task FillServerCounts(List<SubItem> subItems)
+    {
+        try
+        {
+            var counts = await ProfileCountBySub();
+            var bySub = counts.ToDictionary(t => t.Subid ?? string.Empty, t => t.Count);
+            foreach (var item in subItems)
+            {
+                item.ServerCount = item.Id.IsNotEmpty() && bySub.TryGetValue(item.Id, out var count) ? count : 0;
+            }
+            if (subItems.Count > 0)
+            {
+                subItems[0].ServerCount = counts.Sum(t => t.Count);
+            }
+        }
+        catch
+        {
+            // the selector works without counts
+        }
+    }
+
     public static async Task<SubItem?> GetSubItem(string? subid)
     {
         return await SQLiteHelper.Instance.TableAsync<SubItem>().FirstOrDefaultAsync(t => t.Id == subid);
