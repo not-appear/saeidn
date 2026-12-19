@@ -20,26 +20,68 @@
     <Grid>
         <DockPanel>
             <WrapPanel Margin="2" DockPanel.Dock="Top">
-                <ListBox
-                    x:Name="lstGroup"
+                <!--  SaeidN: searchable group selector; one row however many subscriptions exist  -->
+                <AutoCompleteBox
+                    x:Name="cmbGroup"
+                    Width="280"
                     Margin="{StaticResource MarginLr4}"
-                    DisplayMemberBinding="{Binding Remarks}"
+                    VerticalAlignment="Center"
+                    FilterMode="Contains"
                     ItemsSource="{Binding SubItems}"
-                    Theme="{DynamicResource PureCardRadioGroupListBox}">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-
-                    <ListBox.ContextMenu>
+                    MaxDropDownHeight="420"
+                    MinimumPrefixLength="0"
+                    ValueMemberBinding="{Binding Remarks}"
+                    Watermark="{x:Static resx:ResUI.menuSubscription}">
+                    <AutoCompleteBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel MinWidth="240">
+                                <TextBlock
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Right"
+                                    Opacity="0.55"
+                                    Text="{Binding ServerCount}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Text="{Binding Remarks}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </AutoCompleteBox.ItemTemplate>
+                    <AutoCompleteBox.ContextMenu>
                         <ContextMenu>
                             <MenuItem x:Name="menuSubEdit" Header="{x:Static resx:ResUI.menuSubEdit}" />
                             <MenuItem x:Name="menuSubAdd" Header="{x:Static resx:ResUI.menuSubAdd}" />
                             <MenuItem x:Name="menuSubDelete" Header="{x:Static resx:ResUI.menuSubDelete}" />
                         </ContextMenu>
-                    </ListBox.ContextMenu>
-                </ListBox>
+                    </AutoCompleteBox.ContextMenu>
+                </AutoCompleteBox>
+
+                <!--  SaeidN: recently used groups, one-click switching (capped in the ViewModel)  -->
+                <ItemsControl
+                    x:Name="lstRecentGroup"
+                    VerticalAlignment="Center"
+                    ItemsSource="{Binding RecentSubItems}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button
+                                MaxWidth="150"
+                                Margin="2,0"
+                                Padding="10,4"
+                                Command="{Binding DataContext.SelectSubCmd, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                CornerRadius="12"
+                                ToolTip.Tip="{Binding Remarks}">
+                                <TextBlock Text="{Binding Remarks}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <StackPanel Orientation="Horizontal">
                     <Button

@@ -43,18 +43,35 @@
             <DockPanel>
                 <!--  Top tools  -->
                 <WrapPanel Margin="{StaticResource Margin4}" DockPanel.Dock="Top">
-                    <ListBox
-                        x:Name="lstGroup"
+                    <!--  SaeidN: searchable group selector; one row however many subscriptions exist  -->
+                    <AutoCompleteBox
+                        x:Name="cmbGroup"
+                        Width="280"
                         Margin="{StaticResource MarginLr4}"
-                        DisplayMemberBinding="{Binding Remarks}"
+                        VerticalAlignment="Center"
+                        FilterMode="Contains"
                         ItemsSource="{Binding SubItems}"
-                        Theme="{DynamicResource ButtonRadioGroupListBox}">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                    </ListBox>
+                        MaxDropDownHeight="420"
+                        MinimumPrefixLength="0"
+                        ValueMemberBinding="{Binding Remarks}"
+                        Watermark="{x:Static resx:ResUI.menuSubscription}">
+                        <AutoCompleteBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel MinWidth="240">
+                                    <TextBlock
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        DockPanel.Dock="Right"
+                                        Opacity="0.55"
+                                        Text="{Binding ServerCount}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Text="{Binding Remarks}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </AutoCompleteBox.ItemTemplate>
+                    </AutoCompleteBox>
 
                     <Button
                         x:Name="btnAutofitColumnWidth"

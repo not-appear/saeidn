@@ -16,6 +16,16 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
 
         _config = ConfigTextHandler.Config;
 
+        // SaeidN: after searching the group dropdown without picking, show the
+        // real selected group again.
+        cmbGroup.LostFocus += (_, _) =>
+        {
+            if (ViewModel?.SelectedSub != null && cmbGroup.SelectedItem == null)
+            {
+                cmbGroup.SelectedItem = ViewModel.SelectedSub;
+                cmbGroup.Text = ViewModel.SelectedSub.Remarks;
+            }
+        };
         menuSelectAll.Click += menuSelectAll_Click;
         btnAutofitColumnWidth.Click += BtnAutofitColumnWidth_Click;
         txtServerFilter.KeyDown += TxtServerFilter_KeyDown;
@@ -30,8 +40,18 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             this.OneWayBind(ViewModel, vm => vm.ProfileItems, v => v.lstProfiles.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedProfile, v => v.lstProfiles.SelectedItem).DisposeWith(disposables);
 
-            // this.OneWayBind(ViewModel, vm => vm.SubItems, v => v.lstGroup.ItemsSource).DisposeWith(disposables);
-            this.Bind(ViewModel, vm => vm.SelectedSub, v => v.lstGroup.SelectedItem).DisposeWith(disposables);
+            // SaeidN: searchable group dropdown (ItemsSource in XAML) + recent chips.
+            // SelectedSubGroup ignores the transient null while typing a search.
+            this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.SelectedSub)
+                .Subscribe(sub =>
+                {
+                    if (sub != null && cmbGroup.Text != sub.Remarks)
+                    {
+                        cmbGroup.Text = sub.Remarks;
+                    }
+                })
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.ServerFilter, v => v.txtServerFilter.Text).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.AddSubCmd, v => v.btnAddSub).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.EditSubCmd, v => v.btnEditSub).DisposeWith(disposables);

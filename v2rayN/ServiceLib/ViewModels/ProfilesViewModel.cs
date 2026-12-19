@@ -28,6 +28,10 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public BulkObservableCollection<SubItem> SubItems { get; } = [];
 
+    // SaeidN: most recently used groups, shown as quick chips beside the group
+    // selector dropdown so switching stays one click however many subs exist.
+    public BulkObservableCollection<SubItem> RecentSubItems { get; } = [];
+
     [Reactive]
     public partial ProfileItemModel SelectedProfile { get; set; }
 
@@ -35,6 +39,21 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     [Reactive]
     public partial SubItem SelectedSub { get; set; }
+
+    // SaeidN: binding target for the searchable group dropdown. Typing in the
+    // dropdown (or filtering its list) can transiently null the control's
+    // selection; that must not clear the real selected group.
+    public SubItem SelectedSubGroup
+    {
+        get => SelectedSub;
+        set
+        {
+            if (value != null)
+            {
+                SelectedSub = value;
+            }
+        }
+    }
 
     [Reactive]
     public partial SubItem SelectedMoveToGroup { get; set; }
@@ -89,6 +108,9 @@ public partial class ProfilesViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> EditSubCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> DeleteSubCmd { get; }
 
+    // SaeidN: select a group from the recent-groups chips.
+    public ReactiveCommand<SubItem, RxVoid> SelectSubCmd { get; }
+
     #endregion Menu
 
     #region Init
@@ -103,6 +125,8 @@ public partial class ProfilesViewModel : MyReactiveObject
            x => x.SelectedProfile,
            selectedSource => selectedSource != null && !selectedSource.IndexId.IsNullOrEmpty());
 
+        this.WhenAnyValue(x => x.SelectedSub)
+            .Subscribe(_ => this.RaisePropertyChanged(nameof(SelectedSubGroup)));
         this.WhenAnyValue(x => x.SelectedSub)
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty() && _config.SubIndexId != y.Id)
             .SubscribeAsync(async _ => await SubSelectedChangedAsync());
@@ -239,6 +263,13 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await DeleteSubAsync();
         });
+        SelectSubCmd = ReactiveCommand.Create<SubItem>(sub =>
+        {
+            if (sub != null)
+            {
+                SelectedSub = sub;
+            }
+        });
 
         #endregion WhenAnyValue && ReactiveCommand
 
@@ -337,9 +368,34 @@ public partial class ProfilesViewModel : MyReactiveObject
     {
         _config.SubIndexId = SelectedSub?.Id;
 
+        // SaeidN: remember the group for the recent-groups chips.
+        if (SelectedSub != null)
+        {
+            RecentSubItems.ReplaceRange(PushRecentSub(RecentSubItems, SelectedSub));
+        }
+
         await RefreshServers();
 
         await ProfilesFocusInteraction.HandleSafe(RxVoid.Default);
+    }
+
+    // SaeidN: most-recent-first list of groups, deduplicated by id, capped so
+    // the chip row never grows with the subscription count.
+    public static List<SubItem> PushRecentSub(IEnumerable<SubItem> recent, SubItem selected, int cap = 5)
+    {
+        var list = new List<SubItem> { selected };
+        foreach (var item in recent)
+        {
+            if (list.Count >= cap)
+            {
+                break;
+            }
+            if (item.Id != selected.Id)
+            {
+                list.Add(item);
+            }
+        }
+        return list;
     }
 
     private async Task ServerFilterChanged()
@@ -385,7 +441,21 @@ public partial class ProfilesViewModel : MyReactiveObject
         var subItems = await ConfigDbQuery.SubItems();
         subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
 
+        // SaeidN: per-group server counts for the group selector dropdown.
+        await ConfigDbQuery.FillServerCounts(subItems);
+
         SubItems.ReplaceRange(subItems);
+
+        // SaeidN: keep recent chips pointing at the fresh items, drop deleted groups.
+        if (RecentSubItems.Count > 0)
+        {
+            var fresh = RecentSubItems
+                .Select(recent => subItems.FirstOrDefault(t => t.Id == recent.Id))
+                .Where(t => t != null)
+                .Cast<SubItem>()
+                .ToList();
+            RecentSubItems.ReplaceRange(fresh);
+        }
 
         SelectedSub = (_config.SubIndexId.IsNotEmpty()
                         ? subItems.FirstOrDefault(t => t.Id == _config.SubIndexId)
