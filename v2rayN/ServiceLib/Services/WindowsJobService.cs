@@ -8,13 +8,27 @@ public sealed class WindowsJobService : IDisposable
 {
     private nint handle = nint.Zero;
 
+    // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: every process in the job is
+    // terminated when the last handle to it closes, i.e. when SaeidN
+    // exits or is end-tasked. Cores must be assigned (CoreManager) or
+    // they survive the GUI holding the local port.
+    private const uint JobObjectLimitKillOnJobClose = 0x2000;
+    private const uint HandleFlagInherit = 0x1;
+
     public WindowsJobService()
     {
         handle = CreateJobObject(nint.Zero, null);
+        if (handle == nint.Zero)
+        {
+            throw new Exception($"Unable to create job object. Error: {Marshal.GetLastWin32Error()}");
+        }
+        // A core inheriting this handle would keep the job (and itself)
+        // alive after the GUI dies.
+        SetHandleInformation(handle, HandleFlagInherit, 0);
         var extendedInfoPtr = nint.Zero;
         var info = new JOBOBJECT_BASIC_LIMIT_INFORMATION
         {
-            LimitFlags = 0x2000
+            LimitFlags = JobObjectLimitKillOnJobClose
         };
 
         var extendedInfo = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION
@@ -58,6 +72,12 @@ public sealed class WindowsJobService : IDisposable
     public bool AddProcess(int processId)
     {
         return AddProcess(Process.GetProcessById(processId).Handle);
+    }
+
+    /// <summary>Whether the process is in this job (assignment verified).</summary>
+    public bool Contains(nint processHandle)
+    {
+        return IsProcessInJob(processHandle, handle, out var result) && result;
     }
 
     #region IDisposable
@@ -111,6 +131,15 @@ public sealed class WindowsJobService : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(nint hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetHandleInformation(nint hObject, uint dwMask, uint dwFlags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsProcessInJob(nint processHandle, nint jobHandle,
+        [MarshalAs(UnmanagedType.Bool)] out bool result);
 
     #endregion Interop
 }
