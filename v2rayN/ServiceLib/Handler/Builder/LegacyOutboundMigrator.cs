@@ -1,0 +1,119 @@
+namespace ServiceLib.Handler.Builder;
+
+// SaeidN: current Xray (patterniha v26.12.15+) removed the legacy nested
+// outbound settings (settings.vnext[].users[] for VLESS/VMess and
+// settings.servers[] for Trojan/Shadowsocks/SOCKS/HTTP). Normal profiles
+// already emit flat settings, but verbatim custom configs/outbounds can
+// still carry the nested form and then the core refuses to start. Flatten
+// the first nested entry into settings, preserving unknown fields and never
+// overwriting a flat field that is already there.
+public static class LegacyOutboundMigrator
+{
+    private static readonly HashSet<string> VnextProtocols = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "vless", "vmess",
+    };
+
+    private static readonly HashSet<string> ServersProtocols = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "trojan", "shadowsocks", "ss", "socks", "http",
+    };
+
+    /// <summary>Returns the migrated config, or the input unchanged when
+    /// there is nothing to migrate or it does not parse.</summary>
+    public static string Migrate(string? configContent)
+    {
+        if (configContent.IsNullOrEmpty())
+        {
+            return configContent ?? string.Empty;
+        }
+        if (JsonUtils.ParseJson(configContent) is not JsonObject root
+            || root["outbounds"] is not JsonArray outbounds)
+        {
+            return configContent;
+        }
+
+        var changed = false;
+        foreach (var outbound in outbounds.OfType<JsonObject>())
+        {
+            changed |= MigrateOutbound(outbound);
+        }
+        if (!changed)
+        {
+            return configContent;
+        }
+        return root.ToJsonString(new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        });
+    }
+
+    private static bool MigrateOutbound(JsonObject outbound)
+    {
+        var protocol = (outbound["protocol"] as JsonValue)?.TryGetValue<string>(out var p) == true ? p : null;
+        if (protocol == null || outbound["settings"] is not JsonObject settings)
+        {
+            return false;
+        }
+        if (VnextProtocols.Contains(protocol))
+        {
+            return FlattenVnext(settings);
+        }
+        if (ServersProtocols.Contains(protocol))
+        {
+            return FlattenServers(settings);
+        }
+        return false;
+    }
+
+    private static bool FlattenVnext(JsonObject settings)
+    {
+        if (settings["vnext"] is not JsonArray { Count: > 0 } vnext
+            || vnext[0] is not JsonObject server)
+        {
+            return false;
+        }
+        foreach (var (key, value) in server)
+        {
+            if (key == "users")
+            {
+                continue;
+            }
+            CopyIfAbsent(settings, key, value);
+        }
+        if (server["users"] is JsonArray { Count: > 0 } users
+            && users[0] is JsonObject user)
+        {
+            foreach (var (key, value) in user)
+            {
+                CopyIfAbsent(settings, key, value);
+            }
+        }
+        settings.Remove("vnext");
+        return true;
+    }
+
+    private static bool FlattenServers(JsonObject settings)
+    {
+        if (settings["servers"] is not JsonArray { Count: > 0 } servers
+            || servers[0] is not JsonObject server)
+        {
+            return false;
+        }
+        foreach (var (key, value) in server)
+        {
+            CopyIfAbsent(settings, key, value);
+        }
+        settings.Remove("servers");
+        return true;
+    }
+
+    private static void CopyIfAbsent(JsonObject settings, string key, JsonNode? value)
+    {
+        if (!settings.ContainsKey(key))
+        {
+            settings[key] = value?.DeepClone();
+        }
+    }
+}
