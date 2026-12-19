@@ -60,18 +60,22 @@ public partial class ProfilesViewModel : MyReactiveObject
         get => SelectedSub;
         set
         {
-            // SaeidN: ignore no-op sets. The dropdown binding and the
-            // restore-on-close path can set the same group repeatedly;
-            // each set re-notified and re-bound the combo, spinning the
-            // UI thread into a complete hang on selection.
-            if (value != null && !ReferenceEquals(value, SelectedSub)
-                && !(value.Id.IsNullOrEmpty() && SelectedSub?.Id.IsNullOrEmpty() == true)
-                && value.Id != SelectedSub?.Id)
+            if (ShouldAcceptSubSelection(SelectedSub, value))
             {
                 SelectedSub = value;
             }
         }
     }
+
+    // SaeidN: what the group dropdown may write back. Typing/filtering can
+    // transiently null the combo selection, and the binding/restore paths
+    // can re-set the group already selected; accepting either re-notified
+    // and re-bound the combo and fed the selection/text/filter loop that
+    // hung the app. Only a genuinely different group is accepted.
+    public static bool ShouldAcceptSubSelection(SubItem? current, SubItem? value)
+        => value != null
+            && !ReferenceEquals(value, current)
+            && value.Id != current?.Id;
 
     [Reactive]
     public partial SubItem SelectedMoveToGroup { get; set; }
@@ -400,11 +404,19 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     private async Task SubSelectedChangedAsync()
     {
-        _config.SubIndexId = SelectedSub?.Id;
+        var selected = SelectedSub;
+        var stopwatch = Stopwatch.StartNew();
+        Logging.SaveLog($"ProfilesViewModel SubSelectedChanged start id={selected?.Id} remarks={selected?.Remarks}");
+        _config.SubIndexId = selected?.Id;
 
         await RefreshServers();
 
-        await ProfilesFocusInteraction.HandleSafe(RxVoid.Default);
+        // SaeidN: never await the focus interaction here. This runs inside
+        // SubscribeAsync, which serializes selection changes; a handler
+        // that is slow, throws, or never sets its output would stall every
+        // later group pick behind it. Fire it and move on.
+        ProfilesFocusInteraction.HandleSafe(RxVoid.Default).Subscribe();
+        Logging.SaveLog($"ProfilesViewModel SubSelectedChanged end ms={stopwatch.ElapsedMilliseconds}");
     }
 
     // SaeidN: pinned groups in subscription order; the synthetic all-groups
@@ -463,12 +475,15 @@ public partial class ProfilesViewModel : MyReactiveObject
         var filter = _serverFilter;
         var indexId = _config.IndexId;
         var stopwatch = Stopwatch.StartNew();
+        Logging.SaveLog($"ProfilesViewModel RefreshServersBiz start gen={generation} subId={subId}");
         var lstModel = await Task.Run(() => GetProfileItemsEx(subId, filter, indexId)).ConfigureAwait(false);
         var loadMs = stopwatch.ElapsedMilliseconds;
         if (generation != Volatile.Read(ref _refreshGeneration))
         {
+            Logging.SaveLog($"ProfilesViewModel RefreshServersBiz superseded gen={generation} loadMs={loadMs}");
             return;
         }
+        var swapMs = 0L;
 
         await Signal.FromAsync(async () =>
             {
@@ -497,17 +512,18 @@ public partial class ProfilesViewModel : MyReactiveObject
             .SubscribeOn(RxSchedulers.MainThreadScheduler)
             .ToTask()
             .ConfigureAwait(false);
+        swapMs = stopwatch.ElapsedMilliseconds - loadMs;
 
         if (generation != Volatile.Read(ref _refreshGeneration))
         {
+            Logging.SaveLog($"ProfilesViewModel RefreshServersBiz supersededAfterSwap gen={generation}");
             return;
         }
-        // SaeidN: make a slow group switch diagnosable from the log.
-        if (stopwatch.ElapsedMilliseconds > 500)
-        {
-            Logging.SaveLog(
-                $"ProfilesViewModel RefreshServersBiz rows={lstModel?.Count ?? 0} loadMs={loadMs} totalMs={stopwatch.ElapsedMilliseconds}");
-        }
+        // SaeidN: one timing line per group switch, so a hang screenshot's
+        // log shows exactly which stage (load / UI swap / render) ate the
+        // time — or that selection never reached here at all.
+        Logging.SaveLog(
+            $"ProfilesViewModel RefreshServersBiz done gen={generation} rows={lstModel?.Count ?? 0} loadMs={loadMs} swapWaitMs={swapMs} totalMs={stopwatch.ElapsedMilliseconds}");
 
         await DispatcherRefreshServersBizInteraction.HandleSafe(RxVoid.Default);
     }

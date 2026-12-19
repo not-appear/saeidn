@@ -40,7 +40,9 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
         get => SelectedSub;
         set
         {
-            if (value != null)
+            // SaeidN: same acceptance rule as the main profiles view —
+            // transient nulls and no-op re-sets must not re-notify.
+            if (ProfilesViewModel.ShouldAcceptSubSelection(SelectedSub, value))
             {
                 SelectedSub = value;
             }
@@ -77,8 +79,10 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
         });
 
         this.WhenAnyValue(x => x.SelectedSub)
+            .DistinctUntilChanged()
             .Subscribe(_ => this.RaisePropertyChanged(nameof(SelectedSubGroup)));
         this.WhenAnyValue(x => x.SelectedSub)
+            .DistinctUntilChanged()
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty() && _subIndexId != y.Id)
             .SubscribeAsync(async _ => await SubSelectedChangedAsync());
 
