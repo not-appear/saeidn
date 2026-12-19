@@ -192,6 +192,9 @@ public class CoreManager
         await UpdateFunc(false, string.Format(ResUI.StartService, DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss")));
         await CoreStopInTurn(); // PattN: in the turn of this load
         await Task.Delay(100);
+        // SaeidN: a just-killed core may hold the local port a moment
+        // longer; starting into it dies on bind in TUN mode.
+        await WaitForLocalPortFree();
         // PattN: nothing starts while a port the Aether core or Xray's inbound for it listens on is taken (D3)
         if (!await AetherCoreLoad.BeforeXrayAsync(aether))
         {
@@ -398,6 +401,27 @@ public class CoreManager
     private async Task UpdateFunc(bool notify, string msg)
     {
         await _updateFunc?.Invoke(notify, msg);
+    }
+
+    // SaeidN: poll until nothing listens on the local proxy port (the
+    // previous core fully released it), at most ~3 seconds.
+    private static async Task WaitForLocalPortFree()
+    {
+        var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
+        for (var i = 0; i < 30; i++)
+        {
+            try
+            {
+                var listener = new TcpListener(IPAddress.Loopback, port);
+                listener.Start();
+                listener.Stop();
+                return;
+            }
+            catch (SocketException)
+            {
+                await Task.Delay(100);
+            }
+        }
     }
 
     private static async Task WaitForProxyPort(CoreConfigContext? preContext)
