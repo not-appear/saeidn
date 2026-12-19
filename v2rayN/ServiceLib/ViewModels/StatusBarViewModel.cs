@@ -90,6 +90,12 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial bool EnablePerApp { get; set; }
 
+    // SaeidN: "Apps (n)" button beside the toggle, opens the app picker
+    [Reactive]
+    public partial string PerAppAppsText { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> PerAppAppsCmd { get; }
+
     [Reactive]
     public partial bool BlIsNonWindows { get; set; }
 
@@ -130,6 +136,8 @@ public partial class StatusBarViewModel : MyReactiveObject
         EnablePerApp = _config.PerAppItem?.Enabled ?? false;
         this.WhenAnyValue(x => x.EnablePerApp)
             .SubscribeAsync(async _ => await DoEnablePerApp());
+        RefreshPerAppAppsText();
+        PerAppAppsCmd = ReactiveCommand.CreateFromTask(OpenPerAppPickerAsync);
 
         CopyProxyCmdToClipboardCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -434,6 +442,25 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         await ConfigTextHandler.SaveConfig();
         ReloadRequested.Publish();
+    }
+
+    private void RefreshPerAppAppsText()
+    {
+        PerAppAppsText = $"Apps ({_config.PerAppItem?.Apps?.Count ?? 0})";
+    }
+
+    // SaeidN: pick the bypassed apps; reload the core only when Per-App is on
+    private async Task OpenPerAppPickerAsync()
+    {
+        var picker = new PerAppPickerViewModel();
+        if (await AppManager.Instance.WindowDialog.ShowDialogAsync(picker) == true)
+        {
+            RefreshPerAppAppsText();
+            if (_config.PerAppItem?.Enabled == true)
+            {
+                ReloadRequested.Publish();
+            }
+        }
     }
 
     // SaeidN: save the per-app bypass switch and restart the core so the rules apply

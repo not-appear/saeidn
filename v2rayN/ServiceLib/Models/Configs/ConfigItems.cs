@@ -159,11 +159,13 @@ public class TunModeItem
 }
 
 // SaeidN: per-app bypass in TUN mode - the listed apps (exe names or full paths) go direct,
-// everything else follows the normal routing. Edited in guiNConfig.json for now; the main-page
-// toggle only switches Enabled. An app-picker UI comes later.
+// everything else follows the normal routing. Edited with the app picker beside the main-page
+// toggle (or in guiNConfig.json). BypassMode is always true for now; an include mode
+// (only the listed apps through the proxy) may come later.
 public class PerAppItem
 {
     public bool Enabled { get; set; }
+    public bool BypassMode { get; set; } = true;
     public List<string> Apps { get; set; } = ["firefox.exe"];
 }
 
