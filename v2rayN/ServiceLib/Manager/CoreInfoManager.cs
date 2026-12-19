@@ -382,12 +382,12 @@ public sealed class CoreInfoManager
                     Url = GetCoreUrl(ECoreType.v2rayN),
                     ReleaseApiUrl = urlN.Replace(Global.GithubUrl, Global.GithubApiUrl),
                     GitInfoRefsUrl = GetGitInfoRefsUrl(ECoreType.v2rayN),
-                    DownloadUrlWin64 = urlN + "/download/{0}/PattN-windows-64.zip",
-                    DownloadUrlWinArm64 = urlN + "/download/{0}/PattN-windows-arm64.zip",
-                    DownloadUrlLinux64 = urlN + "/download/{0}/PattN-linux-64.zip",
-                    DownloadUrlLinuxArm64 = urlN + "/download/{0}/PattN-linux-arm64.zip",
-                    DownloadUrlOSX64 = urlN + "/download/{0}/PattN-macos-64.zip",
-                    DownloadUrlOSXArm64 = urlN + "/download/{0}/PattN-macos-arm64.zip",
+                    DownloadUrlWin64 = urlN + "/download/{0}/SaeidN-windows-64.zip",
+                    DownloadUrlWinArm64 = urlN + "/download/{0}/SaeidN-windows-arm64.zip",
+                    DownloadUrlLinux64 = urlN + "/download/{0}/SaeidN-linux-64.zip",
+                    DownloadUrlLinuxArm64 = urlN + "/download/{0}/SaeidN-linux-arm64.zip",
+                    DownloadUrlOSX64 = urlN + "/download/{0}/SaeidN-macos-64.zip",
+                    DownloadUrlOSXArm64 = urlN + "/download/{0}/SaeidN-macos-arm64.zip",
                 },
 
                 new CoreInfo
