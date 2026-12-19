@@ -12,6 +12,10 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
     private readonly int _speedTestPageSize = config.SpeedTestItem.SpeedTestPageSize ?? Global.SpeedTestPageSize;
     private readonly TimeSpan _delayInterval = TimeSpan.FromSeconds(config.SpeedTestItem.SpeedTestDelayInterval ?? 1);
 
+    // SaeidN S9: streaming progress for multi-thousand groups. Rows fill
+    // in as each test finishes; this only adds a throttled x/y line.
+    private StreamingProgress? _progress;
+
     public Task RunLoop(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationToken ct = default)
     {
         CancellationTokenSource runCts;
@@ -101,6 +105,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             // config; test them one core each after the rest.
             lstCustom = lstSelected.Where(it => it.ConfigType == EConfigType.Custom).ToList();
             lstSelected = lstSelected.Where(it => it.ConfigType != EConfigType.Custom).ToList();
+            _progress = new StreamingProgress(lstSelected.Count + lstAether.Count + lstCustom.Count);
             switch (actionType)
             {
                 case ESpeedActionType.Tcping:
@@ -395,7 +400,11 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
                 }
             });
 
-            await Task.Delay(_delayInterval, ct);
+            var pause = LargeListLogic.BatchDelay(selecteds.Count, _delayInterval, needsCore: false);
+            if (pause > TimeSpan.Zero)
+            {
+                await Task.Delay(pause, ct);
+            }
         }
     }
 
@@ -416,7 +425,11 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             {
                 lstFailed.AddRange(lst);
             }
-            await Task.Delay(_delayInterval, ct);
+            var pause = LargeListLogic.BatchDelay(lstSelected.Count, _delayInterval, needsCore: true);
+            if (pause > TimeSpan.Zero)
+            {
+                await Task.Delay(pause, ct);
+            }
         }
 
         //Retest the failed part
@@ -433,7 +446,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             }
             else
             {
-                await RunMixedTestAsync(lstSelected, completedIds, _config.SpeedTestItem.MixedConcurrencyCount, false, ct);
+                await RunMixedTestAsync(lstFailed, completedIds, _config.SpeedTestItem.MixedConcurrencyCount, false, ct); // SaeidN S9: retest only the failed part
             }
         }
     }
@@ -515,7 +528,11 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             {
                 lstFailed.AddRange(lst);
             }
-            await Task.Delay(_delayInterval, ct);
+            var pause = LargeListLogic.BatchDelay(lstSelected.Count, _delayInterval, needsCore: true);
+            if (pause > TimeSpan.Zero)
+            {
+                await Task.Delay(pause, ct);
+            }
         }
 
         //Retest the failed part
@@ -809,6 +826,22 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         if (indexId.IsNotEmpty() && speed.IsNotEmpty())
         {
             ProfileExManager.Instance.SetTestMessage(indexId, speed);
+        }
+
+        // SaeidN S9: a finished row (a delay value or a skip/failure, not
+        // the "Testing..." placeholder) advances the streaming progress.
+        var progress = _progress;
+        if (progress is { Total: > 50 }
+            && indexId.IsNotEmpty()
+            && delay.IsNotEmpty()
+            && delay != ResUI.Speedtesting
+            && progress.Record(indexId, DateTime.UtcNow))
+        {
+            await _updateFunc?.Invoke(new()
+            {
+                IndexId = string.Empty,
+                Delay = string.Format(ResUI.MsgDelayTestProgress, progress.Completed, progress.Total),
+            });
         }
     }
 

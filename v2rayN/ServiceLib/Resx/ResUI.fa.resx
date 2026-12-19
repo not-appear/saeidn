@@ -2937,4 +2937,40 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   <data name="MsgIranPresetCustom" xml:space="preserve">
     <value>پریست ایران برای پروفایل‌های معمولی تنظیم شد، ولی پروفایل Custom فعلی مسیریابی خودش را نگه می‌دارد (روی آن اعمال نشد)</value>
   </data>
+  <data name="LvMirrorUrl" xml:space="preserve">
+    <value>آدرس‌های آینه (جایگزین)</value>
+  </data>
+  <data name="MsgSubUpdateProgress" xml:space="preserve">
+    <value>به‌روزرسانی اشتراک‌ها: {0} از {1} انجام شد ({2} موفق، {3} ناموفق)</value>
+  </data>
+  <data name="MsgSubUpdateFailedKeep" xml:space="preserve">
+    <value>به‌روزرسانی ناموفق بود ({0})؛ {1} پروفایل موجود نگه داشته شد. آخرین موفقیت: {2}</value>
+  </data>
+  <data name="MsgSubUpdateUnchanged" xml:space="preserve">
+    <value>از آخرین به‌روزرسانی تغییری نکرده؛ {0} پروفایل نگه داشته شد</value>
+  </data>
+  <data name="MsgSubUpdateCancelled" xml:space="preserve">
+    <value>به‌روزرسانی اشتراک‌ها لغو شد؛ اشتراک‌های ناتمام پروفایل‌های موجودشان را نگه می‌دارند</value>
+  </data>
+  <data name="MsgSubNever" xml:space="preserve">
+    <value>هرگز</value>
+  </data>
+  <data name="menuKeepTop100" xml:space="preserve">
+    <value>نگه‌داشتن ۱۰۰ پروفایل برتر این گروه</value>
+  </data>
+  <data name="menuKeepTop200" xml:space="preserve">
+    <value>نگه‌داشتن ۲۰۰ پروفایل برتر این گروه</value>
+  </data>
+  <data name="MsgKeepTopConfirm" xml:space="preserve">
+    <value>بهترین {0} پروفایل این گروه نگه داشته و {1} پروفایل حذف شود؟ رتبه‌بندی بر اساس تأخیر/سلامت است؛ پروفایل فعال و انتخاب‌شده همیشه می‌مانند. این کار قابل برگشت نیست.</value>
+  </data>
+  <data name="MsgKeepTopDone" xml:space="preserve">
+    <value>{0} پروفایل نگه داشته شد، {1} پروفایل حذف شد</value>
+  </data>
+  <data name="MsgKeepTopNothing" xml:space="preserve">
+    <value>چیزی برای حذف نیست: این گروه همین حالا {0} پروفایل دارد</value>
+  </data>
+  <data name="MsgDelayTestProgress" xml:space="preserve">
+    <value>تست تأخیر: {0} از {1}</value>
+  </data>
 </root>
