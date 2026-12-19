@@ -127,6 +127,7 @@
                     Text="{x:Static resx:ResUI.TbCoreType}" />
                 <ComboBox
                     x:Name="cmbCoreType"
+                    ToolTip="concord is an experimental Clash/mihomo YAML core"
                     Grid.Row="3"
                     Grid.Column="1"
                     Width="200"

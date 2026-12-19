@@ -579,6 +579,18 @@ public sealed partial class CoreInfoManager
                     VersionArg = "-v",
                 },
 
+                // SaeidN: Concord (experimental), bundled pinned in bin/concord;
+                // not in the check-update list, so it never self-updates.
+                new CoreInfo
+                {
+                    CoreType = ECoreType.concord,
+                    CoreExes = ["concord"],
+                    Arguments = "run -c {0}",
+                    Url = GetCoreUrl(ECoreType.concord),
+                    Match = "concord",
+                    VersionArg = "--version",
+                },
+
                 new CoreInfo
                 {
                     CoreType = ECoreType.hysteria,
