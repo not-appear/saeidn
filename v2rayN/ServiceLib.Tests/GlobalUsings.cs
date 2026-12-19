@@ -31,6 +31,7 @@ global using ServiceLib.Models.Dto;
 global using ServiceLib.Models.Entities;
 global using ServiceLib.Resx;
 global using ServiceLib.Services;
+global using ServiceLib.Services.Diagnostics; // SaeidN S7: diagnostics
 global using ServiceLib.Services.CoreConfig;
 global using ServiceLib.Services.Statistics;
 global using SQLite;
