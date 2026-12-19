@@ -81,6 +81,8 @@ public sealed class AppManager
 
         SQLiteHelper.Instance.CreateTable<SubItem>();
         SQLiteHelper.Instance.CreateTable<ProfileItem>();
+        // SaeidN: group filtering/counts over 10k+ profiles need this index.
+        SQLiteHelper.Instance.Execute("CREATE INDEX IF NOT EXISTS IX_ProfileItem_Subid ON ProfileItem(Subid)");
         SQLiteHelper.Instance.CreateTable<ServerStatItem>();
         SQLiteHelper.Instance.CreateTable<RoutingItem>();
         SQLiteHelper.Instance.CreateTable<ProfileExItem>();

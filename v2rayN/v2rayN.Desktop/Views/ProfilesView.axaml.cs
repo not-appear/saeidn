@@ -59,6 +59,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             this.BindCommand(ViewModel, vm => vm.AddSubCmd, v => v.menuSubAdd).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.DeleteSubCmd, v => v.menuSubDelete).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.TogglePinSelectedSubCmd, v => v.btnPinSub).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.CanPinSelectedSub, v => v.btnPinSub.IsEnabled).DisposeWith(disposables);
 
             //servers delete
             this.BindCommand(ViewModel, vm => vm.EditServerCmd, v => v.menuEditServer).DisposeWith(disposables);
@@ -345,6 +346,11 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
 
     private void AutofitColumnWidth()
     {
+        // SaeidN: autofit measures every row; skip it for very large lists.
+        if (ViewModel?.ProfileItems.Count > 1000)
+        {
+            return;
+        }
         try
         {
             //First scroll horizontally to the initial position to avoid the control crash bug
