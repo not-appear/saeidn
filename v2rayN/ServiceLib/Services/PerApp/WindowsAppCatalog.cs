@@ -10,7 +10,7 @@ public sealed class AppCatalogEntry
     public bool IsSystem { get; init; }
     public string Source { get; init; } = string.Empty;
 
-    public string ExeName => Path.GetFileName(ExePath);
+    public string ExeName => WindowsAppCatalog.FileNameOf(ExePath);
 }
 
 public static class WindowsAppCatalog
@@ -19,6 +19,18 @@ public static class WindowsAppCatalog
         @"unins|uninstall", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly ConcurrentDictionary<string, byte[]?> IconCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>File name of a Windows path, on any OS (Path.GetFileName
+    /// does not split on backslash off Windows).</summary>
+    public static string FileNameOf(string? path)
+        => path.IsNullOrEmpty() ? string.Empty : path.Split('\\', '/').LastOrDefault() ?? string.Empty;
+
+    public static string LabelOf(string? path)
+    {
+        var name = FileNameOf(path);
+        var dot = name.LastIndexOf('.');
+        return dot > 0 ? name[..dot] : name;
+    }
 
     public static bool IsUninstaller(string? labelOrPath)
         => labelOrPath.IsNotEmpty() && UninstallerPattern.IsMatch(labelOrPath);
@@ -43,7 +55,7 @@ public static class WindowsAppCatalog
             if (entry.ExePath.IsNullOrEmpty()
                 || !entry.ExePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                 || IsUninstaller(entry.Label)
-                || IsUninstaller(Path.GetFileNameWithoutExtension(entry.ExePath)))
+                || IsUninstaller(LabelOf(entry.ExePath)))
             {
                 continue;
             }
