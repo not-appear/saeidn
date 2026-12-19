@@ -48,6 +48,8 @@ public partial class StatusBarView
             this.Bind(ViewModel, vm => vm.EnableTun, v => v.togEnableTun.IsChecked).DisposeWith(disposables);
             // SaeidN: per-app bypass toggle
             this.Bind(ViewModel, vm => vm.EnablePerApp, v => v.togEnablePerApp.IsChecked).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.PerAppAppsCmd, v => v.btnPerAppApps).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.PerAppAppsText, v => v.btnPerAppApps.Content).DisposeWith(disposables);
 
             this.Bind(ViewModel, vm => vm.SystemProxySelected, v => v.cmbSystemProxy.SelectedIndex).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.RoutingItems, v => v.cmbRoutings2.ItemsSource).DisposeWith(disposables);

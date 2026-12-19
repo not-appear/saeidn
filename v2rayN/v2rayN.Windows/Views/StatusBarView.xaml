@@ -84,6 +84,13 @@
                         HorizontalAlignment="Left"
                         VerticalAlignment="Center"
                         AutomationProperties.Name="Per-App" />
+                    <Button
+                        x:Name="btnPerAppApps"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Per-App apps"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        ToolTip="Choose which apps bypass the proxy" />
                 </StackPanel>
 
                 <StackPanel

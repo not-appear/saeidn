@@ -63,6 +63,11 @@
                     Margin="{StaticResource Margin4}"
                     HorizontalAlignment="Center"
                     Theme="{DynamicResource SimpleToggleSwitch}" />
+                <Button
+                    x:Name="btnPerAppApps"
+                    Margin="{StaticResource Margin4}"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="Choose which apps bypass the proxy" />
             </StackPanel>
 
             <StackPanel
