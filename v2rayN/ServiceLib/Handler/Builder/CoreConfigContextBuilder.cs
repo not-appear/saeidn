@@ -41,7 +41,12 @@ public partial class CoreConfigContextBuilder
     public static async Task<CoreConfigContextBuilderResult> Build(Config config, ProfileItem node, bool rulesCarriedBehind = false,
         bool refuseRuleTargets = true)
     {
-        var runCoreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
+        // SaeidN S10: auto protocol -> core routing, with the reason logged
+        // once per connect/test build (not per GetCoreType call).
+        var choice = await ResolveCoreChoiceAsync(node);
+        var runCoreType = choice.Core;
+        Logging.SaveLog(
+            $"CoreRouting: '{node.Remarks}' [{node.ConfigType}] -> {runCoreType} ({choice.Reason})");
         var coreType = runCoreType == ECoreType.sing_box ? ECoreType.sing_box : ECoreType.Xray;
         var context = new CoreConfigContext
         {
@@ -275,6 +280,34 @@ public partial class CoreConfigContextBuilder
             };
         }
         return new CoreConfigContextBuilderAllResult(resolvedMainResult, preResult);
+    }
+
+    /// <summary>
+    ///     SaeidN S10: the core a node runs on. A single profile resolves by
+    ///     <see cref="CoreRouting.Resolve" /> (user pick, Settings, auto table);
+    ///     a group/chain with no explicit core pick resolves from its members,
+    ///     so a TUIC/AnyTLS/Naive member puts the whole group on sing-box
+    ///     instead of failing validation on Xray.
+    /// </summary>
+    private static async Task<CoreRouting.CoreChoice> ResolveCoreChoiceAsync(ProfileItem node)
+    {
+        if (!node.ConfigType.IsGroupType() || node.CoreType != null)
+        {
+            return AppManager.Instance.GetCoreChoice(node, node.ConfigType);
+        }
+
+        var childIds = (node.GetProtocolExtra().ChildItems ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (childIds.Length == 0)
+        {
+            return AppManager.Instance.GetCoreChoice(node, node.ConfigType);
+        }
+
+        var members = await ConfigDbQuery.GetProfileItemsByIndexIdsAsMap(childIds);
+        var memberTypes = members.Values
+            .Select(m => (m.ConfigType, (string?)m.GetNetwork()))
+            .ToList();
+        return CoreRouting.ResolveGroup(null, node.ConfigType, memberTypes);
     }
 
     /// <summary>

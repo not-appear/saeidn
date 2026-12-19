@@ -47,5 +47,6 @@ global using ServiceLib.Services.PerApp; // SaeidN: Per-App picker catalog
 global using ServiceLib.Services.Diagnostics; // SaeidN S7: diagnostics
 global using ServiceLib.Services.Smart; // SaeidN S8: smart select + Iran preset
 global using ServiceLib.Services.Resilient; // SaeidN S9: resilient sub update + large-list pack
+global using ServiceLib.Services.CoreRouting; // SaeidN S10: auto protocol -> core routing
 global using ServiceLib.Services.Statistics;
 global using SQLite;
