@@ -933,6 +933,27 @@
   <data name="TbEnableTunAs" xml:space="preserve">
     <value>فعال سازی Tun</value>
   </data>
+  <data name="TbPowerEnable" xml:space="preserve">
+    <value>فعال‌سازی</value>
+  </data>
+  <data name="TbPowerDisable" xml:space="preserve">
+    <value>غیرفعال‌سازی</value>
+  </data>
+  <data name="TbPowerStarting" xml:space="preserve">
+    <value>در حال شروع…</value>
+  </data>
+  <data name="TbPowerStopping" xml:space="preserve">
+    <value>در حال توقف…</value>
+  </data>
+  <data name="TbPowerToolTipOn" xml:space="preserve">
+    <value>هسته در حال اجراست — برای غیرفعال‌سازی کلیک کنید</value>
+  </data>
+  <data name="TbPowerToolTipOff" xml:space="preserve">
+    <value>هسته متوقف است — برای فعال‌سازی کلیک کنید</value>
+  </data>
+  <data name="MsgCoreStopped" xml:space="preserve">
+    <value>هسته متوقف شد</value>
+  </data>
   <data name="TbSettingsNewPort4LAN" xml:space="preserve">
     <value>پورت جدید برای LAN</value>
   </data>

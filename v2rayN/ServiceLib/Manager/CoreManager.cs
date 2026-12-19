@@ -52,6 +52,27 @@ public class CoreManager
         }
     }
 
+    /// <summary>
+    /// SaeidN: whether the main core process is actually running now. The
+    /// power button's colour comes from this, not from the toggle position,
+    /// so a failed start or a core that exited on its own shows as stopped.
+    /// </summary>
+    public bool IsCoreRunning
+    {
+        get
+        {
+            try
+            {
+                return _processService is { HasExited: false };
+            }
+            catch (InvalidOperationException)
+            {
+                // Stopped and released meanwhile.
+                return false;
+            }
+        }
+    }
+
     // PattN: the interface the configuration of the running TUN names (AetherUplink.TunInterfaceOf); null when it names
     // none (sing-box's TUN on macOS) or no TUN runs
     private volatile string? _tunInterface;
