@@ -20,6 +20,10 @@ public partial class ProfilesViewModel : MyReactiveObject
     private SpeedtestService? _speedtestService;
     private string? _pendingSelectIndexId;
 
+    // SaeidN: IndexId -> row, rebuilt on each refresh, so speed-test and
+    // statistics updates over 10k+ rows are O(1) instead of a linear scan.
+    private Dictionary<string, ProfileItemModel> _profileByIndexId = new();
+
     #endregion private prop
 
     #region ObservableCollection
@@ -39,6 +43,9 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     [Reactive]
     public partial SubItem SelectedSub { get; set; }
+
+    // SaeidN: the synthetic "All" group cannot be pinned.
+    public bool CanPinSelectedSub => SelectedSub?.Id.IsNotEmpty() == true;
 
     // SaeidN: binding target for the searchable group dropdown. Typing in the
     // dropdown (or filtering its list) can transiently null the control's
@@ -128,7 +135,11 @@ public partial class ProfilesViewModel : MyReactiveObject
            selectedSource => selectedSource != null && !selectedSource.IndexId.IsNullOrEmpty());
 
         this.WhenAnyValue(x => x.SelectedSub)
-            .Subscribe(_ => this.RaisePropertyChanged(nameof(SelectedSubGroup)));
+            .Subscribe(_ =>
+            {
+                this.RaisePropertyChanged(nameof(SelectedSubGroup));
+                this.RaisePropertyChanged(nameof(CanPinSelectedSub));
+            });
         this.WhenAnyValue(x => x.SelectedSub)
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty() && _config.SubIndexId != y.Id)
             .SubscribeAsync(async _ => await SubSelectedChangedAsync());
@@ -279,7 +290,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         TogglePinSelectedSubCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await TogglePinSubAsync(SelectedSub);
-        });
+        }, this.WhenAnyValue(x => x.SelectedSub, sub => sub?.Id.IsNotEmpty() == true));
 
         #endregion WhenAnyValue && ReactiveCommand
 
@@ -322,7 +333,7 @@ public partial class ProfilesViewModel : MyReactiveObject
             NoticeManager.Instance.Enqueue(result.Delay);
             return;
         }
-        var item = ProfileItems.FirstOrDefault(it => it.IndexId == result.IndexId);
+        var item = _profileByIndexId.GetValueOrDefault(result.IndexId);
         if (item == null)
         {
             return;
@@ -355,7 +366,7 @@ public partial class ProfilesViewModel : MyReactiveObject
 
         try
         {
-            var item = ProfileItems.FirstOrDefault(it => it.IndexId == update.IndexId);
+            var item = update.IndexId.IsNotEmpty() ? _profileByIndexId.GetValueOrDefault(update.IndexId) : null;
             if (item != null)
             {
                 item.TodayDown = Utils.HumanFy(update.TodayDown);
@@ -394,10 +405,20 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             return;
         }
-        if (await ConfigDbHandler.SetSubPinned(sub.Id, !sub.Pinned) == 0)
+        var pinned = !sub.Pinned;
+        if (await ConfigDbHandler.SetSubPinned(sub.Id, pinned) != 0)
         {
-            await RefreshSubscriptions();
+            return;
         }
+        // SaeidN: update in place. A full RefreshSubscriptions here could
+        // reset a just-picked group back to "All".
+        sub.Pinned = pinned;
+        foreach (var item in SubItems.Where(t => t.Id == sub.Id))
+        {
+            item.Pinned = pinned;
+        }
+        PinnedSubItems.ReplaceRange(PinnedSubs(SubItems));
+        this.RaisePropertyChanged(nameof(SelectedSub));
     }
 
     private async Task ServerFilterChanged()
@@ -420,20 +441,36 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public async Task RefreshServersBiz()
     {
-        var lstModel = await GetProfileItemsEx(_config.SubIndexId, _serverFilter);
+        // SaeidN: snapshot the inputs, load + join off the UI thread (10k+
+        // rows froze the window), then swap the collection on the UI thread.
+        var subId = _config.SubIndexId;
+        var filter = _serverFilter;
+        var indexId = _config.IndexId;
+        var lstModel = await Task.Run(() => GetProfileItemsEx(subId, filter, indexId)).ConfigureAwait(false);
 
-        ProfileItems.ReplaceRange(lstModel ?? []);
-        if (lstModel?.Count > 0)
-        {
-            ProfileItemModel? selected = null;
-            if (!_pendingSelectIndexId.IsNullOrEmpty())
+        await Signal.FromAsync(async () =>
             {
-                selected = lstModel.FirstOrDefault(t => t.IndexId == _pendingSelectIndexId);
-                _pendingSelectIndexId = null;
-            }
-            selected ??= lstModel.FirstOrDefault(t => t.IndexId == _config.IndexId);
-            SelectedProfile = selected ?? lstModel.First();
-        }
+                ProfileItems.ReplaceRange(lstModel ?? []);
+                _profileByIndexId = (lstModel ?? [])
+                    .Where(t => t.IndexId.IsNotEmpty())
+                    .GroupBy(t => t.IndexId)
+                    .ToDictionary(g => g.Key, g => g.First());
+                if (lstModel?.Count > 0)
+                {
+                    ProfileItemModel? selected = null;
+                    if (!_pendingSelectIndexId.IsNullOrEmpty())
+                    {
+                        selected = _profileByIndexId.GetValueOrDefault(_pendingSelectIndexId);
+                        _pendingSelectIndexId = null;
+                    }
+                    selected ??= indexId.IsNotEmpty() ? _profileByIndexId.GetValueOrDefault(indexId) : null;
+                    SelectedProfile = selected ?? lstModel.First();
+                }
+                return RxVoid.Default;
+            })
+            .SubscribeOn(RxSchedulers.MainThreadScheduler)
+            .ToTask()
+            .ConfigureAwait(false);
 
         await DispatcherRefreshServersBizInteraction.HandleSafe(RxVoid.Default);
     }
@@ -451,9 +488,29 @@ public partial class ProfilesViewModel : MyReactiveObject
         // SaeidN: pinned chips beside the selector.
         PinnedSubItems.ReplaceRange(PinnedSubs(subItems));
 
-        SelectedSub = (_config.SubIndexId.IsNotEmpty()
-                        ? subItems.FirstOrDefault(t => t.Id == _config.SubIndexId)
-                        : null) ?? subItems.FirstOrDefault();
+        // SaeidN: keep the group the user is looking at across a refresh;
+        // only fall back to the saved group, then "All", when it is gone.
+        SelectedSub = ResolveSelectedSub(subItems, SelectedSub?.Id, _config.SubIndexId);
+    }
+
+    public static SubItem? ResolveSelectedSub(List<SubItem> subItems, string? currentId, string? savedId)
+    {
+        if (currentId.IsNotEmpty())
+        {
+            var current = subItems.FirstOrDefault(t => t.Id == currentId);
+            if (current != null)
+            {
+                return current;
+            }
+        }
+        else if (currentId != null)
+        {
+            // The user is on the synthetic "All" group (empty id): stay there.
+            return subItems.FirstOrDefault();
+        }
+        return (savedId.IsNotEmpty()
+                    ? subItems.FirstOrDefault(t => t.Id == savedId)
+                    : null) ?? subItems.FirstOrDefault();
     }
 
     public async Task AdjustMainLvColWidth()
@@ -461,43 +518,48 @@ public partial class ProfilesViewModel : MyReactiveObject
         await AdjustMainLvColWidthInteraction.HandleSafe(RxVoid.Default);
     }
 
-    private async Task<List<ProfileItemModel>?> GetProfileItemsEx(string subid, string filter)
+    private async Task<List<ProfileItemModel>?> GetProfileItemsEx(string subid, string filter, string? indexId)
     {
-        var lstModel = await ConfigDbQuery.ProfileModels(_config.SubIndexId, filter);
+        var lstModel = await ConfigDbQuery.ProfileModels(subid, filter);
 
         await ConfigTextHandler.SetDefaultServer(lstModel);
 
-        var lstServerStat = (_config.GuiItem.EnableStatistics ? StatisticsManager.Instance.ServerStat : null) ?? [];
-        var lstProfileExs = await ProfileExManager.Instance.GetProfileExs();
-        lstModel = (from t in lstModel
-                    join t2 in lstServerStat on t.IndexId equals t2.IndexId into t2b
-                    from t22 in t2b.DefaultIfEmpty()
-                    join t3 in lstProfileExs on t.IndexId equals t3.IndexId into t3b
-                    from t33 in t3b.DefaultIfEmpty()
-                    select new ProfileItemModel
-                    {
-                        IndexId = t.IndexId,
-                        ConfigType = t.ConfigType,
-                        Remarks = t.Remarks,
-                        Address = t.Address,
-                        Port = t.Port,
-                        //Security = t.Security,
-                        Network = t.Network,
-                        StreamSecurity = t.StreamSecurity,
-                        Subid = t.Subid,
-                        SubRemarks = t.SubRemarks,
-                        IsActive = t.IndexId == _config.IndexId,
-                        Sort = t33?.Sort ?? 0,
-                        Delay = t33?.Delay ?? 0,
-                        Speed = t33?.Speed ?? 0,
-                        DelayVal = t33?.Delay != 0 ? $"{t33?.Delay}" : string.Empty,
-                        SpeedVal = t33?.Speed > 0 ? $"{t33?.Speed}" : t33?.Message ?? string.Empty,
-                        IpInfo = t33?.IpInfo ?? string.Empty,
-                        TodayDown = t22 == null ? "" : Utils.HumanFy(t22.TodayDown),
-                        TodayUp = t22 == null ? "" : Utils.HumanFy(t22.TodayUp),
-                        TotalDown = t22 == null ? "" : Utils.HumanFy(t22.TotalDown),
-                        TotalUp = t22 == null ? "" : Utils.HumanFy(t22.TotalUp)
-                    }).OrderBy(t => t.Sort).ToList();
+        // SaeidN: dictionary lookups instead of joining every ProfileExItem
+        // and statistic row against the (possibly 10k+) profile list.
+        var dicServerStat = ((_config.GuiItem.EnableStatistics ? StatisticsManager.Instance.ServerStat : null) ?? [])
+            .Where(t => t.IndexId.IsNotEmpty())
+            .GroupBy(t => t.IndexId).ToDictionary(g => g.Key, g => g.First());
+        var dicProfileExs = (await ProfileExManager.Instance.GetProfileExs())
+            .Where(t => t.IndexId.IsNotEmpty())
+            .GroupBy(t => t.IndexId).ToDictionary(g => g.Key, g => g.First());
+        lstModel = lstModel.Select(t =>
+        {
+            var t22 = t.IndexId.IsNotEmpty() ? dicServerStat.GetValueOrDefault(t.IndexId) : null;
+            var t33 = t.IndexId.IsNotEmpty() ? dicProfileExs.GetValueOrDefault(t.IndexId) : null;
+            return new ProfileItemModel
+            {
+                IndexId = t.IndexId,
+                ConfigType = t.ConfigType,
+                Remarks = t.Remarks,
+                Address = t.Address,
+                Port = t.Port,
+                Network = t.Network,
+                StreamSecurity = t.StreamSecurity,
+                Subid = t.Subid,
+                SubRemarks = t.SubRemarks,
+                IsActive = t.IndexId == indexId,
+                Sort = t33?.Sort ?? 0,
+                Delay = t33?.Delay ?? 0,
+                Speed = t33?.Speed ?? 0,
+                DelayVal = t33?.Delay != 0 ? $"{t33?.Delay}" : string.Empty,
+                SpeedVal = t33?.Speed > 0 ? $"{t33?.Speed}" : t33?.Message ?? string.Empty,
+                IpInfo = t33?.IpInfo ?? string.Empty,
+                TodayDown = t22 == null ? "" : Utils.HumanFy(t22.TodayDown),
+                TodayUp = t22 == null ? "" : Utils.HumanFy(t22.TodayUp),
+                TotalDown = t22 == null ? "" : Utils.HumanFy(t22.TotalDown),
+                TotalUp = t22 == null ? "" : Utils.HumanFy(t22.TotalUp)
+            };
+        }).OrderBy(t => t.Sort).ToList();
 
         // PattN: an Aether row names its tunnel from the outside in, with the WARP protocol as the editor names it, in
         // the Network column (design 3.8, PattNG serverProtocolDescription); its profiles are read in one batch.
