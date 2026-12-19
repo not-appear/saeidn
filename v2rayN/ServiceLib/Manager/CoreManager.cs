@@ -89,6 +89,25 @@ public class CoreManager
         _config = config;
         _updateFunc = updateFunc;
 
+        // SaeidN: create the kill-on-close job up front and say so if it
+        // fails. It used to be created lazily on first core start with
+        // every failure swallowed, so cores could silently survive the
+        // GUI being end-tasked and keep holding the local port.
+        if (Utils.IsWindows() && _processJob == null)
+        {
+            try
+            {
+                _processJob = new WindowsJobService();
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(_tag, ex);
+                await UpdateFunc(false,
+                    $"Warning: could not create the job object that stops cores with SaeidN ({ex.Message}). " +
+                    "A core may keep running after SaeidN closes; leftover cores are stopped on the next start.");
+            }
+        }
+
         // PattN: the Aether cores' output goes to the message view, and a session core that exits on its own takes
         // Xray with it (design 2.6.4)
         AetherCoreManager.Instance.Relay = msg => UpdateFunc(false, msg);
@@ -213,9 +232,17 @@ public class CoreManager
         await UpdateFunc(false, string.Format(ResUI.StartService, DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss")));
         await CoreStopInTurn(); // PattN: in the turn of this load
         await Task.Delay(100);
-        // SaeidN: a just-killed core may hold the local port a moment
-        // longer; starting into it dies on bind in TUN mode.
-        await WaitForLocalPortFree();
+        // SaeidN: the previous core may still hold the local port — it
+        // did not die with the GUI (end-tasked, another SaeidN folder),
+        // or stopping it failed. Terminate leftover cores of ours and
+        // verify the ports are free; a foreign holder refuses the start
+        // with a clear message instead of a bind crash. This is what
+        // made the TUN toggle fail on 127.0.0.1:10808 while a p-xray-p
+        // from the previous session still held it.
+        if (!await EnsureCorePortsFreeAsync(mainContext, preContext))
+        {
+            return;
+        }
         // PattN: nothing starts while a port the Aether core or Xray's inbound for it listens on is taken (D3)
         if (!await AetherCoreLoad.BeforeXrayAsync(aether))
         {
@@ -445,25 +472,54 @@ public class CoreManager
         await _updateFunc?.Invoke(notify, msg);
     }
 
-    // SaeidN: poll until nothing listens on the local proxy port (the
-    // previous core fully released it), at most ~3 seconds.
-    private static async Task WaitForLocalPortFree()
+    // SaeidN: before the main core starts, no leftover core of ours may
+    // survive (it would hold the local port and/or the TUN device) and
+    // the ports the cores bind must be free. The pre core binds the
+    // local port and dials the main core on the pre-socks port (the
+    // custom config's own inbound), so both are checked while nothing
+    // of this load runs yet. Returns false — refusing the start — when
+    // a foreign program holds a port; it is never killed.
+    private async Task<bool> EnsureCorePortsFreeAsync(CoreConfigContext mainContext, CoreConfigContext? preContext)
     {
-        var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
-        for (var i = 0; i < 30; i++)
+        var excludePids = new List<int>();
+        foreach (var service in new[] { _processService, _processPreService })
         {
             try
             {
-                var listener = new TcpListener(IPAddress.Loopback, port);
-                listener.Start();
-                listener.Stop();
-                return;
+                if (service is { HasExited: false })
+                {
+                    excludePids.Add(service.Id);
+                }
             }
-            catch (SocketException)
+            catch (InvalidOperationException)
             {
-                await Task.Delay(100);
+                // Stopped and released meanwhile.
             }
         }
+
+        Task Log(string message) => UpdateFunc(false, message);
+        await OrphanCoreReaper.ReapLeftoverCoresAsync(excludePids, Log);
+
+        var ports = new SortedSet<int> { AppManager.Instance.GetLocalPort(EInboundProtocol.socks) };
+        if (preContext?.Node is { Port: > 0 and <= 65535 } preNode)
+        {
+            ports.Add(preNode.Port);
+        }
+        if (mainContext.Node is { PreSocksPort: > 0 and <= 65535 } mainNode)
+        {
+            ports.Add(mainNode.PreSocksPort.Value);
+        }
+
+        foreach (var port in ports)
+        {
+            var result = await OrphanCoreReaper.EnsurePortFreeAsync(port, excludePids, Log);
+            if (!result.IsFree)
+            {
+                await UpdateFunc(true, result.Message);
+                return false;
+            }
+        }
+        return true;
     }
 
     private static async Task WaitForProxyPort(CoreConfigContext? preContext)
@@ -609,27 +665,53 @@ public class CoreManager
         await procService.StartAsync();
         startHold?.Dispose();
 
+        // SaeidN: put the core in the kill-on-close job immediately and
+        // verify it. This used to happen after a delay with the result
+        // ignored, so a failed assignment left the core running after
+        // the GUI was end-tasked, holding the local port.
+        if (Utils.IsWindows() && !AddProcessJob(procService.Handle))
+        {
+            await UpdateFunc(false,
+                $"Warning: core process {procService.Id} could not be put in the job object that stops " +
+                "cores with SaeidN; it may keep running after SaeidN closes. Leftover cores are stopped " +
+                "on the next start.");
+        }
+
         await Task.Delay(100);
 
         if (procService is null or { HasExited: true })
         {
             throw new Exception(ResUI.FailedToRunCore);
         }
-        AddProcessJob(procService.Handle);
 
         return procService;
     }
 
-    private void AddProcessJob(nint processHandle)
+    private bool AddProcessJob(nint processHandle)
     {
-        if (Utils.IsWindows())
+        if (!Utils.IsWindows())
         {
-            _processJob ??= new();
-            try
+            return true;
+        }
+        try
+        {
+            _processJob ??= new WindowsJobService();
+            if (!_processJob.AddProcess(processHandle))
             {
-                _processJob?.AddProcess(processHandle);
+                Logging.SaveLog($"{_tag}: AssignProcessToJobObject failed for core process");
+                return false;
             }
-            catch { }
+            if (!_processJob.Contains(processHandle))
+            {
+                Logging.SaveLog($"{_tag}: core process is not in the kill-on-close job after assignment");
+                return false;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            return false;
         }
     }
 
