@@ -86,7 +86,7 @@ public partial class CoreConfigSingboxService
                 if (_config.PerAppItem is { Enabled: true } && _config.PerAppItem.Apps is { Count: > 0 })
                 {
                     _coreConfig.route.find_process = true;
-                    foreach (var perAppRule in BuildProcessRules(_config.PerAppItem.Apps))
+                    foreach (var perAppRule in BuildProcessRules(_config.PerAppItem.Apps.Where(t => t.IsNotEmpty())))
                     {
                         var dnsRule = JsonUtils.DeepCopy(perAppRule);
                         dnsRule.port = [53];
