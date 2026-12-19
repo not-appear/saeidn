@@ -28,9 +28,15 @@ public class AnytlsFmt : BaseFmt
         var query = Utils.ParseQueryString(parsedUrl.Query);
         ResolveUriQuery(query, ref item);
 
-        if (GetQueryValue(query, "insecure") == "1")
+        // SaeidN S10: insecure=1/true and the allow_insecure spelling; AnyTLS is always TLS
+        var insecure = GetQueryValue(query, "insecure") ?? GetQueryValue(query, "allow_insecure");
+        if (insecure is "1" || string.Equals(insecure, "true", StringComparison.OrdinalIgnoreCase))
         {
             item.AllowInsecure = Global.StringTrue;
+        }
+        if (item.StreamSecurity.IsNullOrEmpty())
+        {
+            item.StreamSecurity = Global.StreamSecurity;
         }
 
         return item;

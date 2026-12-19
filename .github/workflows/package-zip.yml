@@ -107,6 +107,42 @@ jobs:
         cp -f xray-core/xray* SaeidN-$Target-$Arch/bin/xray/
         chmod +x SaeidN-$Target-$Arch/bin/xray/xray 2>/dev/null || true
 
+    # SaeidN S10: sing-box/mihomo at pinned latest-stable, replacing the older
+    # copies inside 2dust's core-bin (sing-box 1.14.3, mihomo 1.19.29 at S10
+    # time), checksum-verified like Concord. Windows only; other targets keep
+    # core-bin's. Xray stays pinned above; Concord stays pinned in its script.
+    # Naive needs libcronet.dll beside sing-box.exe, so it is replaced too.
+    - name: Bundle sing-box and mihomo (pinned latest stable)
+      if: inputs.target == 'windows' || inputs.target == 'windows-desktop'
+      run: |
+        set -euo pipefail
+        case "$Target-$Arch" in
+          windows-64)
+            sb_asset=sing-box-1.14.10-windows-amd64.zip
+            sb_sha=d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77
+            mh_asset=mihomo-windows-amd64-v1-v1.19.35.zip
+            mh_sha=41c6bb95874d4975a4438e7afbebbb148cfc3167bf81d421a7243ceb9a338962
+            ;;
+          windows-arm64)
+            sb_asset=sing-box-1.14.10-windows-arm64.zip
+            sb_sha=d222b986517aaf285e3ded7caa957dadf6f2a5b589ccad853b02fcf33025e2b4
+            mh_asset=mihomo-windows-arm64-v1.19.35.zip
+            mh_sha=1c97ca17a867bad9a5052cb3a3e2773c7ae6da814acb662c6047549ed7c243d2
+            ;;
+          *) echo "::error::no sing-box/mihomo asset mapping for $Target-$Arch"; exit 1 ;;
+        esac
+        wget -nv -O sing-box.zip "https://github.com/SagerNet/sing-box/releases/download/v1.14.10/$sb_asset"
+        echo "$sb_sha  sing-box.zip" | sha256sum -c -
+        7z x -y -osing-box-core sing-box.zip
+        mkdir -p "SaeidN-$Target-$Arch/bin/sing_box"
+        cp -f sing-box-core/*/sing-box.exe "SaeidN-$Target-$Arch/bin/sing_box/"
+        cp -f sing-box-core/*/libcronet.dll "SaeidN-$Target-$Arch/bin/sing_box/"
+        wget -nv -O mihomo.zip "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/$mh_asset"
+        echo "$mh_sha  mihomo.zip" | sha256sum -c -
+        7z x -y -omihomo-core mihomo.zip
+        mkdir -p "SaeidN-$Target-$Arch/bin/mihomo"
+        cp -f mihomo-core/mihomo*.exe "SaeidN-$Target-$Arch/bin/mihomo/mihomo.exe"
+
     # The Aether core (windows-arm64 gets the x64 one) with its license notice in bin/aether, and Psiphon's signed
     # server list in bin; a failed checksum or signature check fails the job (package-aether.sh)
     - name: Bundle patterniha/Aether and Psiphon's server list
