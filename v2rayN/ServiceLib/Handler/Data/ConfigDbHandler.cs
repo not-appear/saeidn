@@ -2187,6 +2187,9 @@ public static class ConfigDbHandler
             item.OverrideAddress = subItem.OverrideAddress;
             item.OverridePort = subItem.OverridePort;
             item.PreResolver = subItem.PreResolver;
+            item.MirrorUrl = subItem.MirrorUrl;
+            // SaeidN S9: the last-good health fields are owned by the
+            // subscription updater, never by an edit/save round-trip.
         }
 
         if (item.Id.IsNullOrEmpty())
@@ -2212,6 +2215,38 @@ public static class ConfigDbHandler
         {
             return -1;
         }
+    }
+
+    // SaeidN S9: record the outcome of a subscription update on the sub
+    // itself (last-good time/hash/count, or the failure reason), without
+    // touching any other field. A failure keeps the previous last-good
+    // values, so the UI/log can show when it last worked.
+    public static async Task<int> SetSubUpdateHealth(
+        string id, bool success, string? contentHash, int profileCount, string? failureReason)
+    {
+        var item = await ConfigDbQuery.GetSubItem(id);
+        if (item is null)
+        {
+            return -1;
+        }
+        if (success)
+        {
+            item.LastSuccessTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (contentHash.IsNotEmpty())
+            {
+                item.LastContentHash = contentHash;
+            }
+            if (profileCount > 0)
+            {
+                item.LastProfileCount = profileCount;
+            }
+            item.LastFailureReason = null;
+        }
+        else
+        {
+            item.LastFailureReason = failureReason;
+        }
+        return await SQLiteHelper.Instance.UpdateAsync(item) > 0 ? 0 : -1;
     }
 
     // SaeidN: pin/unpin a subscription group (chip stays beside the selector).
