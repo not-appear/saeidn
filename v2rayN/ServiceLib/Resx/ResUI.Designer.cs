@@ -5687,6 +5687,114 @@ namespace ServiceLib.Resx {
                 return ResourceManager.GetString("MsgCoreStopped", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnostics {
+            get {
+                return ResourceManager.GetString("TbDiagnostics", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsTitle {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsHint {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsRun {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsRun", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsCancel {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsCancel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsCopy {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsCopy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsRunning {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsRunning", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsCancelled {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsCancelled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsDoneOk {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsDoneOk", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsDoneWarn {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsDoneWarn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsDoneFail {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsDoneFail", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN diagnostics string.
+        /// </summary>
+        public static string TbDiagnosticsSummary {
+            get {
+                return ResourceManager.GetString("TbDiagnosticsSummary", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   查找类似 FakeIP 的本地化字符串。

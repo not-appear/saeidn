@@ -120,6 +120,13 @@
                     Margin="{StaticResource Margin4}"
                     VerticalAlignment="Center"
                     ToolTip.Tip="Choose which apps bypass the proxy" />
+                <!-- SaeidN S7: network diagnostics -->
+                <Button
+                    x:Name="btnDiagnostics"
+                    Margin="{StaticResource Margin4}"
+                    VerticalAlignment="Center"
+                    Content="{x:Static resx:ResUI.TbDiagnostics}"
+                    ToolTip.Tip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
             </StackPanel>
 
             <StackPanel

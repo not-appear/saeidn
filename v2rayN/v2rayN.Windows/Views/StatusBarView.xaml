@@ -150,6 +150,15 @@
                         AutomationProperties.Name="Per-App apps"
                         Style="{StaticResource MaterialDesignOutlinedButton}"
                         ToolTip="Choose which apps bypass the proxy" />
+                    <!-- SaeidN S7: network diagnostics -->
+                    <Button
+                        x:Name="btnDiagnostics"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Static resx:ResUI.TbDiagnostics}"
+                        Content="{x:Static resx:ResUI.TbDiagnostics}"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        ToolTip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
                 </StackPanel>
 
                 <StackPanel
