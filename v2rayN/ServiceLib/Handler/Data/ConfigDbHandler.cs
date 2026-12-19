@@ -2216,6 +2216,18 @@ public static class ConfigDbHandler
         }
     }
 
+    // SaeidN: pin/unpin a subscription group (chip stays beside the selector).
+    public static async Task<int> SetSubPinned(string id, bool pinned)
+    {
+        var item = await ConfigDbQuery.GetSubItem(id);
+        if (item is null)
+        {
+            return -1;
+        }
+        item.Pinned = pinned;
+        return await SQLiteHelper.Instance.UpdateAsync(item) > 0 ? 0 : -1;
+    }
+
     /// <summary>
     /// Remove servers associated with a subscription ID
     /// </summary>
