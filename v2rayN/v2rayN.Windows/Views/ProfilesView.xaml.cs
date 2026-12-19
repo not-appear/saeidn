@@ -142,7 +142,8 @@ public partial class ProfilesView
 
             ViewModel.DispatcherRefreshServersBizInteraction.RegisterHandler(interaction =>
             {
-                Application.Current?.Dispatcher.Invoke(RefreshServersBiz, DispatcherPriority.Normal);
+                // SaeidN: never block the refresh pipeline on the UI thread.
+                Application.Current?.Dispatcher.BeginInvoke(RefreshServersBiz, DispatcherPriority.Normal);
                 interaction.SetOutput(RxVoid.Default);
             }).DisposeWith(disposables);
 

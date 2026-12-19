@@ -46,9 +46,26 @@ public sealed class GroupSelector
         }
         var text = _combo.Text ?? string.Empty;
         var selected = _getSelected();
-        _filter = selected != null && text == selected.Remarks ? string.Empty : text.Trim();
-        _view.View.Refresh();
-        if (_filter.IsNotEmpty() && _combo.IsKeyboardFocusWithin)
+        var filter = selected != null && text == selected.Remarks ? string.Empty : text.Trim();
+        // SaeidN: only refresh the view when the filter really changed.
+        // Refreshing on every text change (including the ones selection
+        // itself causes) invalidated the combo selection, which set the
+        // text again — a UI-thread spin that hung the app on selection.
+        if (filter == _filter)
+        {
+            return;
+        }
+        _filter = filter;
+        _suppress = true;
+        try
+        {
+            _view.View.Refresh();
+        }
+        finally
+        {
+            _suppress = false;
+        }
+        if (_filter.IsNotEmpty() && _combo.IsKeyboardFocusWithin && !_combo.IsDropDownOpen)
         {
             _combo.IsDropDownOpen = true;
         }
@@ -61,13 +78,25 @@ public sealed class GroupSelector
         {
             return;
         }
+        if (_filter.IsNullOrEmpty()
+            && ReferenceEquals(_combo.SelectedItem, selected)
+            && _combo.Text == selected.Remarks)
+        {
+            return;
+        }
         _suppress = true;
         try
         {
             _filter = string.Empty;
             _view.View.Refresh();
-            _combo.SelectedItem = selected;
-            _combo.Text = selected.Remarks;
+            if (!ReferenceEquals(_combo.SelectedItem, selected))
+            {
+                _combo.SelectedItem = selected;
+            }
+            if (_combo.Text != selected.Remarks)
+            {
+                _combo.Text = selected.Remarks;
+            }
         }
         finally
         {
