@@ -2802,4 +2802,52 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   <data name="MsgCheckUpdateViaGitRefsFailed" xml:space="preserve">
     <value>git references برای {0} در دسترس نیست</value>
   </data>
+  <data name="TbSmartSelect" xml:space="preserve">
+    <value>انتخاب هوشمند</value>
+  </data>
+  <data name="TbSmartSelectHint" xml:space="preserve">
+    <value>بهترین کاندیدهای گروه فعلی را با تست واقعی بررسی و به بهترینِ کارآمد وصل می‌شود</value>
+  </data>
+  <data name="TbSmartAuto" xml:space="preserve">
+    <value>تعویض خودکار</value>
+  </data>
+  <data name="TbIranPreset" xml:space="preserve">
+    <value>پریست ایران</value>
+  </data>
+  <data name="TbIranPresetHint" xml:space="preserve">
+    <value>سایت‌های ایرانی/بانکی/دولتی مستقیم، بقیه از پراکسی. با خاموش‌کردن، مسیریابی قبلی برمی‌گردد</value>
+  </data>
+  <data name="MsgSmartBusy" xml:space="preserve">
+    <value>انتخاب هوشمند در حال اجراست</value>
+  </data>
+  <data name="MsgSmartNoProfiles" xml:space="preserve">
+    <value>انتخاب هوشمند: در گروه فعلی پروفایلی نیست</value>
+  </data>
+  <data name="MsgSmartTesting" xml:space="preserve">
+    <value>انتخاب هوشمند: تست واقعی {0} کاندید برتر...</value>
+  </data>
+  <data name="MsgSmartNoneWorking" xml:space="preserve">
+    <value>انتخاب هوشمند: هیچ‌کدام از کاندیدهای تست‌شده ترافیک عبور ندادند</value>
+  </data>
+  <data name="MsgSmartConnected" xml:space="preserve">
+    <value>انتخاب هوشمند وصل شد: {0} ({1} میلی‌ثانیه)</value>
+  </data>
+  <data name="MsgSmartFailed" xml:space="preserve">
+    <value>انتخاب هوشمند ناموفق بود (لاگ را ببینید)</value>
+  </data>
+  <data name="MsgSmartFallback" xml:space="preserve">
+    <value>اتصال ترافیک عبور نمی‌دهد؛ تعویض خودکار در حال جابه‌جایی است...</value>
+  </data>
+  <data name="MsgIranPresetOn" xml:space="preserve">
+    <value>پریست ایران روشن: ایرانی/بانکی/دولتی مستقیم، بقیه از پراکسی</value>
+  </data>
+  <data name="MsgIranPresetOff" xml:space="preserve">
+    <value>پریست ایران خاموش: مسیریابی قبلی برگشت</value>
+  </data>
+  <data name="MsgIranPresetOffNoPrevious" xml:space="preserve">
+    <value>پریست ایران خاموش (مسیریابی قبلی برای برگرداندن نبود)</value>
+  </data>
+  <data name="MsgIranPresetCustom" xml:space="preserve">
+    <value>پریست ایران برای پروفایل‌های معمولی تنظیم شد، ولی پروفایل Custom فعلی مسیریابی خودش را نگه می‌دارد (روی آن اعمال نشد)</value>
+  </data>
 </root>

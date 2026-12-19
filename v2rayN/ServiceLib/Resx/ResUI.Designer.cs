@@ -8288,5 +8288,149 @@ namespace ServiceLib.Resx {
                 return ResourceManager.GetString("XdriveService", resourceCulture);
             }
         }
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string TbSmartSelect {
+            get {
+                return ResourceManager.GetString("TbSmartSelect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string TbSmartSelectHint {
+            get {
+                return ResourceManager.GetString("TbSmartSelectHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string TbSmartAuto {
+            get {
+                return ResourceManager.GetString("TbSmartAuto", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string TbIranPreset {
+            get {
+                return ResourceManager.GetString("TbIranPreset", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string TbIranPresetHint {
+            get {
+                return ResourceManager.GetString("TbIranPresetHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgSmartBusy {
+            get {
+                return ResourceManager.GetString("MsgSmartBusy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgSmartNoProfiles {
+            get {
+                return ResourceManager.GetString("MsgSmartNoProfiles", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgSmartTesting {
+            get {
+                return ResourceManager.GetString("MsgSmartTesting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgSmartNoneWorking {
+            get {
+                return ResourceManager.GetString("MsgSmartNoneWorking", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgSmartConnected {
+            get {
+                return ResourceManager.GetString("MsgSmartConnected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgSmartFailed {
+            get {
+                return ResourceManager.GetString("MsgSmartFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgSmartFallback {
+            get {
+                return ResourceManager.GetString("MsgSmartFallback", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgIranPresetOn {
+            get {
+                return ResourceManager.GetString("MsgIranPresetOn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgIranPresetOff {
+            get {
+                return ResourceManager.GetString("MsgIranPresetOff", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgIranPresetOffNoPrevious {
+            get {
+                return ResourceManager.GetString("MsgIranPresetOffNoPrevious", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S8 string.
+        /// </summary>
+        public static string MsgIranPresetCustom {
+            get {
+                return ResourceManager.GetString("MsgIranPresetCustom", resourceCulture);
+            }
+        }
+
     }
 }
