@@ -45,6 +45,9 @@ public class SubItem
 
     public string? PreResolver { get; set; }
 
+    // SaeidN: pinned groups stay visible as chips beside the group selector.
+    public bool Pinned { get; set; }
+
     // SaeidN: number of servers in this group, filled by the group selector; not stored.
     [Ignore]
     public int ServerCount { get; set; }
