@@ -96,6 +96,9 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     public ReactiveCommand<RxVoid, RxVoid> PerAppAppsCmd { get; }
 
+    // SaeidN S7: network diagnostics window
+    public ReactiveCommand<RxVoid, RxVoid> DiagnosticsCmd { get; }
+
     // SaeidN: the circular Enable/Disable power button, like SaeidNG's.
     // IsCoreRunning mirrors the actual core process (polled), never just
     // the last click, so a failed start stays grey.
@@ -172,6 +175,7 @@ public partial class StatusBarViewModel : MyReactiveObject
             .SubscribeAsync(async _ => await DoEnablePerApp());
         RefreshPerAppAppsText();
         PerAppAppsCmd = ReactiveCommand.CreateFromTask(OpenPerAppPickerAsync);
+        DiagnosticsCmd = ReactiveCommand.CreateFromTask(OpenDiagnosticsAsync);
 
         // SaeidN: power button. Disabled while a start/stop is in flight;
         // the colour follows the real core process, refreshed every second
@@ -508,6 +512,12 @@ public partial class StatusBarViewModel : MyReactiveObject
                 ReloadRequested.Publish();
             }
         }
+    }
+
+    // SaeidN S7: open the diagnostics window (it starts checking on open)
+    private async Task OpenDiagnosticsAsync()
+    {
+        await AppManager.Instance.WindowDialog.ShowDialogAsync(new DiagnosticsViewModel());
     }
 
     // SaeidN: save the per-app bypass switch and restart the core so the rules apply

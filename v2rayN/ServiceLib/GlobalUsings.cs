@@ -44,5 +44,6 @@ global using ServiceLib.Services;
 global using ServiceLib.Services.CoreConfig;
 global using ServiceLib.Services.GitHub;
 global using ServiceLib.Services.PerApp; // SaeidN: Per-App picker catalog
+global using ServiceLib.Services.Diagnostics; // SaeidN S7: diagnostics
 global using ServiceLib.Services.Statistics;
 global using SQLite;

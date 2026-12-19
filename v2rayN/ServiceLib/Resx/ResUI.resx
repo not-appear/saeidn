@@ -954,6 +954,42 @@
   <data name="MsgCoreStopped" xml:space="preserve">
     <value>Core stopped</value>
   </data>
+  <data name="TbDiagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="TbDiagnosticsTitle" xml:space="preserve">
+    <value>Network diagnostics</value>
+  </data>
+  <data name="TbDiagnosticsHint" xml:space="preserve">
+    <value>Checks DNS poisoning, TLS/SNI filtering, which protocol families reach their servers, and whether the proxy really carries traffic.</value>
+  </data>
+  <data name="TbDiagnosticsRun" xml:space="preserve">
+    <value>Run again</value>
+  </data>
+  <data name="TbDiagnosticsCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="TbDiagnosticsCopy" xml:space="preserve">
+    <value>Copy report</value>
+  </data>
+  <data name="TbDiagnosticsRunning" xml:space="preserve">
+    <value>Running checks…</value>
+  </data>
+  <data name="TbDiagnosticsCancelled" xml:space="preserve">
+    <value>Cancelled.</value>
+  </data>
+  <data name="TbDiagnosticsDoneOk" xml:space="preserve">
+    <value>Done: no problems found.</value>
+  </data>
+  <data name="TbDiagnosticsDoneWarn" xml:space="preserve">
+    <value>Done: some warnings — see the summary.</value>
+  </data>
+  <data name="TbDiagnosticsDoneFail" xml:space="preserve">
+    <value>Done: problems found — see the summary.</value>
+  </data>
+  <data name="TbDiagnosticsSummary" xml:space="preserve">
+    <value>Summary</value>
+  </data>
   <data name="TbSettingsNewPort4LAN" xml:space="preserve">
     <value>New Port for LAN</value>
   </data>

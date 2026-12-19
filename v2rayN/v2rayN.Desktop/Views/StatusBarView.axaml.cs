@@ -32,6 +32,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
             this.Bind(ViewModel, vm => vm.EnablePerApp, v => v.togEnablePerApp.IsChecked).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.PerAppAppsCmd, v => v.btnPerAppApps).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.PerAppAppsText, v => v.btnPerAppApps.Content).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.DiagnosticsCmd, v => v.btnDiagnostics).DisposeWith(disposables); // SaeidN S7
 
             this.Bind(ViewModel, vm => vm.SystemProxySelected, v => v.cmbSystemProxy.SelectedIndex).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedRouting, v => v.cmbRoutings2.SelectedItem).DisposeWith(disposables);
