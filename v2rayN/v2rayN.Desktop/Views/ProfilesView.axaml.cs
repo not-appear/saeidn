@@ -205,7 +205,9 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
 
     public void RefreshServersBiz()
     {
-        if (lstProfiles.SelectedIndex >= 0)
+        // SaeidN: only scroll for near rows; deep ScrollIntoView in a
+        // 10k-row grid can force measuring thousands of rows.
+        if (lstProfiles.SelectedIndex is > 0 and < 500)
         {
             lstProfiles.ScrollIntoView(lstProfiles.SelectedItem, null);
         }
