@@ -45,6 +45,10 @@ public partial class StatusBarView
             this.OneWayBind(ViewModel, vm => vm.RunningInfoDisplay, v => v.txtRunningInfoDisplay.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.SpeedProxyDisplay, v => v.txtSpeedProxyDisplay.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.SpeedDirectDisplay, v => v.txtSpeedDirectDisplay.Text).DisposeWith(disposables);
+            // SaeidN: power button (colour follows IsCoreRunning in XAML)
+            this.BindCommand(ViewModel, vm => vm.PowerToggleCmd, v => v.btnPower).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.PowerButtonText, v => v.txtPower.Text).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.PowerToolTipText, v => v.btnPower.ToolTip).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableTun, v => v.togEnableTun.IsChecked).DisposeWith(disposables);
             // SaeidN: per-app bypass toggle
             this.Bind(ViewModel, vm => vm.EnablePerApp, v => v.togEnablePerApp.IsChecked).DisposeWith(disposables);

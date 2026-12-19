@@ -76,6 +76,12 @@ public class GUIItem
 
     public bool EnableHWA { get; set; } = false;
     public bool EnableLog { get; set; } = true;
+
+    // SaeidN: the main-window power button. False means the user disabled
+    // the core: reloads (server/routing/TUN/Per-App changes, subscription
+    // updates) must not restart it until the power button enables it again.
+    // Defaults to true so existing configs keep starting the core as before.
+    public bool CoreEnabled { get; set; } = true;
     public string? RootCertProvider { get; set; }
     public string? SubConvertUrl { get; set; }
 }

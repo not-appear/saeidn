@@ -704,7 +704,18 @@ public partial class MainWindowViewModel : MyReactiveObject
 
         try
         {
+            // SaeidN: powered off from the status-bar power button. Reloads
+            // (server/routing/TUN/Per-App changes, subscription updates)
+            // must not restart the core until it is enabled again.
+            if (!StatusBarViewModel.IsPowerEnabled)
+            {
+                StatusBarViewModel.RefreshPowerState();
+                StatusBarViewModel.SetPowerBusy(false);
+                return;
+            }
+
             SetReloadEnabled(false);
+            StatusBarViewModel.SetPowerBusy(true);
 
             RxSchedulers.MainThreadScheduler.Schedule(() =>
             {
@@ -728,7 +739,9 @@ public partial class MainWindowViewModel : MyReactiveObject
             await Task.Run(async () =>
             {
                 await LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context);
-                await SysProxyHandler.UpdateSysProxy(_config, false);
+                // SaeidN: a failed start must not leave the system proxy
+                // pointing at a dead local port.
+                await SysProxyHandler.UpdateSysProxy(_config, !CoreManager.Instance.IsCoreRunning);
                 await Task.Delay(1000);
             });
             // PattN: the Aether core of the configuration is tested once it carries traffic (design 2.6.4)
@@ -775,6 +788,13 @@ public partial class MainWindowViewModel : MyReactiveObject
         finally
         {
             SetReloadEnabled(true);
+            // SaeidN: the power button now shows the real process state;
+            // stay busy only when a queued reload is about to run.
+            StatusBarViewModel.RefreshPowerState();
+            if (!_hasNextReloadJob)
+            {
+                StatusBarViewModel.SetPowerBusy(false);
+            }
             _reloadSemaphore.Release();
             //If there is a next reload job, execute it.
             if (_hasNextReloadJob)
