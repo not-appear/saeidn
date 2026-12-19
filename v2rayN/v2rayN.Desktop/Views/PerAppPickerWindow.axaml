@@ -1,0 +1,113 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.PerAppPickerWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="clr-namespace:v2rayN.Desktop.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="Per-App bypass"
+    Width="640"
+    Height="620"
+    x:DataType="vms:PerAppPickerViewModel"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <Window.Resources>
+        <conv:ByteArrayToBitmapConverter x:Key="IconConverter" />
+    </Window.Resources>
+    <DockPanel Margin="{StaticResource Margin8}">
+        <TextBlock
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            Text="Ticked apps go direct (bypass the proxy) in TUN mode. Everything else follows the normal routing."
+            TextWrapping="Wrap" />
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            Orientation="Horizontal">
+            <TextBox
+                x:Name="txtSearch"
+                Width="260"
+                Margin="{StaticResource MarginLr4}"
+                VerticalContentAlignment="Center"
+                PlaceholderText="Search apps" />
+            <CheckBox
+                x:Name="chkShowSystem"
+                Margin="{StaticResource MarginLr8}"
+                VerticalAlignment="Center"
+                Content="Show system apps" />
+            <TextBlock
+                x:Name="txtSelectedCount"
+                Margin="{StaticResource MarginLr8}"
+                VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            Orientation="Horizontal">
+            <Button
+                x:Name="btnSelectAllShown"
+                Margin="{StaticResource MarginLr4}"
+                Content="Select all shown" />
+            <Button
+                x:Name="btnClearShown"
+                Margin="{StaticResource MarginLr4}"
+                Content="Clear shown" />
+            <Button
+                x:Name="btnInvertShown"
+                Margin="{StaticResource MarginLr4}"
+                Content="Invert shown" />
+            <Button
+                x:Name="btnAddProgram"
+                Margin="{StaticResource MarginLr4}"
+                Content="Add program..." />
+        </StackPanel>
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            HorizontalAlignment="Center"
+            DockPanel.Dock="Bottom"
+            Orientation="Horizontal">
+            <Button
+                x:Name="btnSave"
+                MinWidth="100"
+                Content="{x:Static resx:ResUI.TbConfirm}"
+                IsDefault="True" />
+            <Button
+                x:Name="btnCancel"
+                MinWidth="100"
+                Margin="{StaticResource MarginLr8}"
+                Content="{x:Static resx:ResUI.TbCancel}"
+                IsCancel="True" />
+        </StackPanel>
+        <ListBox
+            x:Name="lstApps"
+            Margin="{StaticResource Margin4}"
+            ItemsSource="{Binding ShownRows}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vms:PerAppRowViewModel">
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox
+                            Margin="4,0"
+                            VerticalAlignment="Center"
+                            IsChecked="{Binding IsSelected}" />
+                        <Image
+                            Width="24"
+                            Height="24"
+                            Margin="4,0"
+                            VerticalAlignment="Center"
+                            Source="{Binding IconPng, Converter={StaticResource IconConverter}}" />
+                        <StackPanel Margin="4,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Label}" />
+                            <TextBlock
+                                FontSize="11"
+                                Opacity="0.6"
+                                Text="{Binding ExePath}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>
