@@ -55,7 +55,7 @@ jobs:
         INPUT_IS_AOT: ${{ inputs.isAot }}
       run: |
         set -euo pipefail
-        package_dir="PattN-${Target}-${Arch}"
+        package_dir="SaeidN-${Target}-${Arch}"
         package_file="${package_dir}.zip"
         build_artifact_name="${{ matrix.arch }}"
         rename_suffix=""
@@ -86,7 +86,7 @@ jobs:
       run: |
         wget -nv -O core-bin.zip "https://github.com/2dust/v2rayN-core-bin/raw/refs/heads/master/v2rayN-$Target-$Arch.zip"
         7z x -y core-bin.zip
-        cp -an v2rayN-$Target-$Arch/. PattN-$Target-$Arch/
+        cp -an v2rayN-$Target-$Arch/. SaeidN-$Target-$Arch/
 
     - name: Bundle patterniha/Xray-core
       run: |
@@ -103,29 +103,29 @@ jobs:
         # SaeidN: pinned for reproducible packages (the in-app core updater still offers latest)
         wget -nv -O xray-core.zip "https://github.com/patterniha/Xray-core/releases/download/v26.12.15/$asset"
         7z x -y -oxray-core xray-core.zip
-        mkdir -p PattN-$Target-$Arch/bin/xray
-        cp -f xray-core/xray* PattN-$Target-$Arch/bin/xray/
-        chmod +x PattN-$Target-$Arch/bin/xray/xray 2>/dev/null || true
+        mkdir -p SaeidN-$Target-$Arch/bin/xray
+        cp -f xray-core/xray* SaeidN-$Target-$Arch/bin/xray/
+        chmod +x SaeidN-$Target-$Arch/bin/xray/xray 2>/dev/null || true
 
     # The Aether core (windows-arm64 gets the x64 one) with its license notice in bin/aether, and Psiphon's signed
     # server list in bin; a failed checksum or signature check fails the job (package-aether.sh)
     - name: Bundle patterniha/Aether and Psiphon's server list
       run: |
-        bash scripts/package-aether.sh "$Target-$Arch" "PattN-$Target-$Arch/bin"
+        bash scripts/package-aether.sh "$Target-$Arch" "SaeidN-$Target-$Arch/bin"
 
     # SaeidN: the experimental Concord core (pinned + checksum-verified), Windows only
     - name: Bundle Concord (experimental)
       run: |
-        bash scripts/package-concord.sh "$Target-$Arch" "PattN-$Target-$Arch/bin"
+        bash scripts/package-concord.sh "$Target-$Arch" "SaeidN-$Target-$Arch/bin"
 
     - name: Bundle FDeghy geo files and Iran rule-sets
       run: |
         set -euo pipefail
-        wget -nv -O "PattN-$Target-$Arch/bin/geosite.dat" "https://github.com/FDeghy/Iran-v2ray-rules/releases/latest/download/geosite.dat"
-        wget -nv -O "PattN-$Target-$Arch/bin/geoip.dat" "https://github.com/FDeghy/Iran-v2ray-rules/releases/latest/download/geoip.dat"
-        mkdir -p "PattN-$Target-$Arch/bin/srss"
-        wget -nv -O "PattN-$Target-$Arch/bin/srss/geosite-category-ir.srs" "https://raw.githubusercontent.com/chocolate4u/Iran-sing-box-rules/rule-set/geosite-category-ir.srs"
-        wget -nv -O "PattN-$Target-$Arch/bin/srss/geoip-ir.srs" "https://raw.githubusercontent.com/chocolate4u/Iran-sing-box-rules/rule-set/geoip-ir.srs"
+        wget -nv -O "SaeidN-$Target-$Arch/bin/geosite.dat" "https://github.com/FDeghy/Iran-v2ray-rules/releases/latest/download/geosite.dat"
+        wget -nv -O "SaeidN-$Target-$Arch/bin/geoip.dat" "https://github.com/FDeghy/Iran-v2ray-rules/releases/latest/download/geoip.dat"
+        mkdir -p "SaeidN-$Target-$Arch/bin/srss"
+        wget -nv -O "SaeidN-$Target-$Arch/bin/srss/geosite-category-ir.srs" "https://raw.githubusercontent.com/chocolate4u/Iran-sing-box-rules/rule-set/geosite-category-ir.srs"
+        wget -nv -O "SaeidN-$Target-$Arch/bin/srss/geoip-ir.srs" "https://raw.githubusercontent.com/chocolate4u/Iran-sing-box-rules/rule-set/geoip-ir.srs"
 
     - name: Package zip archive
       shell: bash
