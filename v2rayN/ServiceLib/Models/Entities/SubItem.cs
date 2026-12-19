@@ -48,6 +48,26 @@ public class SubItem
     // SaeidN: pinned groups stay visible as chips beside the group selector.
     public bool Pinned { get; set; }
 
+    // SaeidN S9: mirror/fallback URLs for this subscription (comma or
+    // newline separated), tried when the primary URL fails or returns
+    // garbage. Unlike MoreUrl (extra profiles appended), a mirror is an
+    // alternate source of the same subscription.
+    public string? MirrorUrl { get; set; }
+
+    // SaeidN S9: last-good update cache. LastSuccessTime is unix seconds
+    // of the last update that imported profiles (or confirmed the content
+    // unchanged); LastContentHash lets an unchanged response skip the
+    // re-import; LastFailureReason is the most recent failure, cleared on
+    // success; LastProfileCount is how many profiles the last good
+    // update brought.
+    public long LastSuccessTime { get; set; }
+
+    public string? LastContentHash { get; set; }
+
+    public string? LastFailureReason { get; set; }
+
+    public int LastProfileCount { get; set; }
+
     // SaeidN: number of servers in this group, filled by the group selector; not stored.
     [Ignore]
     public int ServerCount { get; set; }

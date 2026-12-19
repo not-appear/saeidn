@@ -593,13 +593,35 @@ public partial class MainWindowViewModel : MyReactiveObject
         }
     }
 
+    // SaeidN S9: the running subscription update, if any. Asking for an
+    // update while one is running cancels it (unfinished subs keep their
+    // last-good profiles) instead of stacking a second update-all.
+    private CancellationTokenSource? _subUpdateCts;
+
     public async Task UpdateSubscriptionProcess(string subId, bool blProxy)
     {
-        await Task.Run(async () =>
+        var running = Interlocked.Exchange(ref _subUpdateCts, null);
+        if (running != null)
         {
-            var handler = new SubscriptionHandler(_config, blProxy, UpdateTaskHandler);
-            await handler.UpdateProcess(subId);
-        });
+            running.Cancel();
+            NoticeManager.Instance.Enqueue(ResUI.MsgSubUpdateCancelled);
+            return;
+        }
+
+        using var cts = new CancellationTokenSource();
+        _subUpdateCts = cts;
+        try
+        {
+            await Task.Run(async () =>
+            {
+                var handler = new SubscriptionHandler(_config, blProxy, UpdateTaskHandler);
+                await handler.UpdateProcess(subId, cts.Token);
+            });
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _subUpdateCts, null, cts);
+        }
     }
 
     #endregion Subscription
