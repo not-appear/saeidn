@@ -28,9 +28,9 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public BulkObservableCollection<SubItem> SubItems { get; } = [];
 
-    // SaeidN: most recently used groups, shown as quick chips beside the group
-    // selector dropdown so switching stays one click however many subs exist.
-    public BulkObservableCollection<SubItem> RecentSubItems { get; } = [];
+    // SaeidN: pinned groups, shown as chips beside the group selector
+    // dropdown so they stay visible however many subs exist.
+    public BulkObservableCollection<SubItem> PinnedSubItems { get; } = [];
 
     [Reactive]
     public partial ProfileItemModel SelectedProfile { get; set; }
@@ -108,8 +108,10 @@ public partial class ProfilesViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> EditSubCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> DeleteSubCmd { get; }
 
-    // SaeidN: select a group from the recent-groups chips.
+    // SaeidN: select a group from the pinned chips; pin/unpin a group.
     public ReactiveCommand<SubItem, RxVoid> SelectSubCmd { get; }
+    public ReactiveCommand<SubItem, RxVoid> TogglePinSubCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> TogglePinSelectedSubCmd { get; }
 
     #endregion Menu
 
@@ -270,6 +272,14 @@ public partial class ProfilesViewModel : MyReactiveObject
                 SelectedSub = sub;
             }
         });
+        TogglePinSubCmd = ReactiveCommand.CreateFromTask<SubItem>(async sub =>
+        {
+            await TogglePinSubAsync(sub);
+        });
+        TogglePinSelectedSubCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await TogglePinSubAsync(SelectedSub);
+        });
 
         #endregion WhenAnyValue && ReactiveCommand
 
@@ -368,34 +378,26 @@ public partial class ProfilesViewModel : MyReactiveObject
     {
         _config.SubIndexId = SelectedSub?.Id;
 
-        // SaeidN: remember the group for the recent-groups chips.
-        if (SelectedSub != null)
-        {
-            RecentSubItems.ReplaceRange(PushRecentSub(RecentSubItems, SelectedSub));
-        }
-
         await RefreshServers();
 
         await ProfilesFocusInteraction.HandleSafe(RxVoid.Default);
     }
 
-    // SaeidN: most-recent-first list of groups, deduplicated by id, capped so
-    // the chip row never grows with the subscription count.
-    public static List<SubItem> PushRecentSub(IEnumerable<SubItem> recent, SubItem selected, int cap = 5)
+    // SaeidN: pinned groups in subscription order; the synthetic all-groups
+    // entry (no id) can never be pinned.
+    public static List<SubItem> PinnedSubs(IEnumerable<SubItem> subItems)
+        => subItems.Where(t => t.Pinned && t.Id.IsNotEmpty()).ToList();
+
+    private async Task TogglePinSubAsync(SubItem? sub)
     {
-        var list = new List<SubItem> { selected };
-        foreach (var item in recent)
+        if (sub == null || sub.Id.IsNullOrEmpty())
         {
-            if (list.Count >= cap)
-            {
-                break;
-            }
-            if (item.Id != selected.Id)
-            {
-                list.Add(item);
-            }
+            return;
         }
-        return list;
+        if (await ConfigDbHandler.SetSubPinned(sub.Id, !sub.Pinned) == 0)
+        {
+            await RefreshSubscriptions();
+        }
     }
 
     private async Task ServerFilterChanged()
@@ -446,16 +448,8 @@ public partial class ProfilesViewModel : MyReactiveObject
 
         SubItems.ReplaceRange(subItems);
 
-        // SaeidN: keep recent chips pointing at the fresh items, drop deleted groups.
-        if (RecentSubItems.Count > 0)
-        {
-            var fresh = RecentSubItems
-                .Select(recent => subItems.FirstOrDefault(t => t.Id == recent.Id))
-                .Where(t => t != null)
-                .Cast<SubItem>()
-                .ToList();
-            RecentSubItems.ReplaceRange(fresh);
-        }
+        // SaeidN: pinned chips beside the selector.
+        PinnedSubItems.ReplaceRange(PinnedSubs(subItems));
 
         SelectedSub = (_config.SubIndexId.IsNotEmpty()
                         ? subItems.FirstOrDefault(t => t.Id == _config.SubIndexId)

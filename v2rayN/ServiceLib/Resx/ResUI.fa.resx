@@ -555,6 +555,12 @@
   <data name="menuSubEdit" xml:space="preserve">
     <value>ویرایش</value>
   </data>
+  <data name="menuSubPin" xml:space="preserve">
+    <value>پین کردن گروه</value>
+  </data>
+  <data name="menuSubUnpin" xml:space="preserve">
+    <value>برداشتن پین گروه</value>
+  </data>
   <data name="menuSubShare" xml:space="preserve">
     <value>اشتراک</value>
   </data>
