@@ -99,6 +99,15 @@ public partial class StatusBarViewModel : MyReactiveObject
     // SaeidN S7: network diagnostics window
     public ReactiveCommand<RxVoid, RxVoid> DiagnosticsCmd { get; }
 
+    // SaeidN S8: smart auto-select + Iran preset
+    [Reactive]
+    public partial bool EnableSmartAuto { get; set; }
+
+    [Reactive]
+    public partial bool EnableIranPreset { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> SmartSelectCmd { get; }
+
     // SaeidN: the circular Enable/Disable power button, like SaeidNG's.
     // IsCoreRunning mirrors the actual core process (polled), never just
     // the last click, so a failed start stays grey.
@@ -176,6 +185,30 @@ public partial class StatusBarViewModel : MyReactiveObject
         RefreshPerAppAppsText();
         PerAppAppsCmd = ReactiveCommand.CreateFromTask(OpenPerAppPickerAsync);
         DiagnosticsCmd = ReactiveCommand.CreateFromTask(OpenDiagnosticsAsync);
+
+        // SaeidN S8: smart select button, auto-fallback toggle, Iran preset toggle
+        _config.SmartItem ??= new SmartItem();
+        SmartSelectService.Instance.ReloadAsync = async () =>
+        {
+            await RefreshRoutingsMenu();
+            await RefreshServersBiz();
+            ReloadRequested.Publish();
+        };
+        SmartSelectService.Instance.StatusChanged = msg => RunningInfoDisplay = msg;
+        SmartSelectCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await SmartSelectService.Instance.RunSmartSelectAsync();
+        });
+        EnableSmartAuto = _config.SmartItem.Enabled;
+        this.WhenAnyValue(x => x.EnableSmartAuto)
+            .SubscribeAsync(async _ => await DoEnableSmartAuto());
+        EnableIranPreset = _config.SmartItem.IranPresetEnabled;
+        this.WhenAnyValue(x => x.EnableIranPreset)
+            .SubscribeAsync(async _ => await DoEnableIranPreset());
+        if (_config.SmartItem.Enabled)
+        {
+            SmartSelectService.Instance.SetMonitorEnabled(true);
+        }
 
         // SaeidN: power button. Disabled while a start/stop is in flight;
         // the colour follows the real core process, refreshed every second
@@ -512,6 +545,38 @@ public partial class StatusBarViewModel : MyReactiveObject
                 ReloadRequested.Publish();
             }
         }
+    }
+
+    // SaeidN S8: auto-fallback toggle (default off)
+    private async Task DoEnableSmartAuto()
+    {
+        _config.SmartItem ??= new SmartItem();
+        if (_config.SmartItem.Enabled == EnableSmartAuto)
+        {
+            return;
+        }
+        _config.SmartItem.Enabled = EnableSmartAuto;
+        await ConfigTextHandler.SaveConfig();
+        SmartSelectService.Instance.SetMonitorEnabled(EnableSmartAuto);
+    }
+
+    // SaeidN S8: one-click Iran preset, reversible
+    private async Task DoEnableIranPreset()
+    {
+        _config.SmartItem ??= new SmartItem();
+        if (_config.SmartItem.IranPresetEnabled == EnableIranPreset)
+        {
+            return;
+        }
+        if (EnableIranPreset)
+        {
+            await SmartSelectService.Instance.ApplyIranPresetAsync();
+        }
+        else
+        {
+            await SmartSelectService.Instance.RemoveIranPresetAsync();
+        }
+        await RefreshRoutingsMenu();
     }
 
     // SaeidN S7: open the diagnostics window (it starts checking on open)

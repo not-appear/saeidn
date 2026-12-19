@@ -159,6 +159,36 @@
                         Content="{x:Static resx:ResUI.TbDiagnostics}"
                         Style="{StaticResource MaterialDesignOutlinedButton}"
                         ToolTip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
+                    <!-- SaeidN S8: smart select + auto-fallback + Iran preset -->
+                    <Button
+                        x:Name="btnSmartSelect"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Static resx:ResUI.TbSmartSelect}"
+                        Content="{x:Static resx:ResUI.TbSmartSelect}"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        ToolTip="{x:Static resx:ResUI.TbSmartSelectHint}" />
+                    <TextBlock
+                        Margin="{StaticResource MarginLeftRight8}"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource StatusbarItem}"
+                        Text="{x:Static resx:ResUI.TbSmartAuto}" />
+                    <ToggleButton
+                        x:Name="togSmartAuto"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Static resx:ResUI.TbSmartAuto}" />
+                    <TextBlock
+                        Margin="{StaticResource MarginLeftRight8}"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource StatusbarItem}"
+                        Text="{x:Static resx:ResUI.TbIranPreset}" />
+                    <ToggleButton
+                        x:Name="togIranPreset"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Static resx:ResUI.TbIranPreset}"
+                        ToolTip="{x:Static resx:ResUI.TbIranPresetHint}" />
                 </StackPanel>
 
                 <StackPanel

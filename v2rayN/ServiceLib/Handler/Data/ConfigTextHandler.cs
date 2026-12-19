@@ -117,6 +117,9 @@ public static class ConfigTextHandler
         };
         // SaeidN: per-app bypass defaults to off, with Firefox listed (Saeid's tested setup)
         config.PerAppItem ??= new PerAppItem();
+        config.SmartItem ??= new SmartItem(); // SaeidN S8, defaults off
+        config.SmartItem.Health ??= [];
+        config.SmartItem.Networks ??= [];
         config.PerAppItem.Apps ??= ["firefox.exe"];
         config.GuiItem ??= new();
         if (!Global.RootCertProviders.Contains(config.GuiItem.RootCertProvider))
