@@ -99,6 +99,8 @@ public class SaeidNTrafficPathTests : CoreConfigV2rayServiceTestsBase
         // Xray falls through to the first outbound, which must be proxy.
         await ((JsonObject)outbounds[0]!)["tag"]!.GetValue<string>().Should().BeEqualTo(Global.ProxyTag);
         await rules.OfType<JsonObject>().Any(t =>
-            t["outboundTag"]?.GetValue<string>() == Global.BlockTag).Should().BeFalse();
+            t["domain"] is JsonArray domain
+            && domain.Any(d => d!.GetValue<string>() == "geosite:category-ir")
+            && t["outboundTag"]!.GetValue<string>() == Global.DirectTag).Should().BeTrue();
     }
 }
