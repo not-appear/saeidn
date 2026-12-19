@@ -10,6 +10,18 @@
     x:DataType="vms:StatusBarViewModel"
     Design.DataContext="{x:Static dd:DesignData.StatusBar}"
     mc:Ignorable="d">
+    <!-- SaeidN: power button circle, green while the core actually runs -->
+    <UserControl.Styles>
+        <Style Selector="Border.power">
+            <Setter Property="Background" Value="#8A8A8A" />
+        </Style>
+        <Style Selector="Border.power.on">
+            <Setter Property="Background" Value="#2E9E4F" />
+        </Style>
+        <Style Selector="Border.power.busy">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+    </UserControl.Styles>
     <Grid>
         <DockPanel Margin="{StaticResource Margin8}">
             <StackPanel
@@ -19,6 +31,46 @@
                 <TextBlock x:Name="txtSpeedProxyDisplay" HorizontalAlignment="Right" />
                 <Border Margin="1" />
                 <TextBlock x:Name="txtSpeedDirectDisplay" HorizontalAlignment="Right" />
+            </StackPanel>
+
+            <!-- SaeidN: circular Enable/Disable power button -->
+            <StackPanel
+                Margin="{StaticResource MarginLr8}"
+                VerticalAlignment="Center"
+                DockPanel.Dock="Left"
+                Orientation="Horizontal">
+                <Border
+                    Width="42"
+                    Height="42"
+                    Margin="{StaticResource Margin4}"
+                    VerticalAlignment="Center"
+                    Classes="power"
+                    Classes.busy="{Binding IsPowerBusy}"
+                    Classes.on="{Binding IsCoreRunning}"
+                    CornerRadius="21">
+                    <Button
+                        x:Name="btnPower"
+                        Padding="0"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="21"
+                        Cursor="Hand"
+                        ToolTip.Tip="{Binding PowerToolTipText}">
+                        <PathIcon
+                            Width="24"
+                            Height="24"
+                            Data="M13,3h-2v10h2V3zM12,5C8.13,5,5,8.13,5,12s3.13,7,7,7,7-3.13,7-7h-2c0,2.76-2.24,5-5,5s-5-2.24-5-5,2.24-5,5-5V5z"
+                            Foreground="White" />
+                    </Button>
+                </Border>
+                <TextBlock
+                    x:Name="txtPower"
+                    Margin="{StaticResource MarginLr8}"
+                    VerticalAlignment="Center"
+                    FontWeight="SemiBold"
+                    Text="{Binding PowerButtonText}" />
             </StackPanel>
 
             <StackPanel

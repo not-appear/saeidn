@@ -96,6 +96,40 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     public ReactiveCommand<RxVoid, RxVoid> PerAppAppsCmd { get; }
 
+    // SaeidN: the circular Enable/Disable power button, like SaeidNG's.
+    // IsCoreRunning mirrors the actual core process (polled), never just
+    // the last click, so a failed start stays grey.
+    [Reactive]
+    public partial bool IsCoreRunning { get; set; }
+
+    [Reactive]
+    public partial bool IsPowerBusy { get; set; }
+
+    // SaeidN: !IsPowerBusy, as the power command's can-execute source
+    [Reactive]
+    public partial bool IsPowerIdle { get; set; } = true;
+
+    [Reactive]
+    public partial string PowerButtonText { get; set; }
+
+    [Reactive]
+    public partial string PowerToolTipText { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> PowerToggleCmd { get; }
+
+    /// <summary>SaeidN: the user's power intent, persisted in the config.</summary>
+    public bool IsPowerEnabled => _config.GuiItem.CoreEnabled;
+
+    public enum PowerAction
+    {
+        None,
+        Start,
+        Stop,
+    }
+
+    public static PowerAction DecidePowerAction(bool coreRunning, bool busy)
+        => busy ? PowerAction.None : coreRunning ? PowerAction.Stop : PowerAction.Start;
+
     [Reactive]
     public partial bool BlIsNonWindows { get; set; }
 
@@ -138,6 +172,17 @@ public partial class StatusBarViewModel : MyReactiveObject
             .SubscribeAsync(async _ => await DoEnablePerApp());
         RefreshPerAppAppsText();
         PerAppAppsCmd = ReactiveCommand.CreateFromTask(OpenPerAppPickerAsync);
+
+        // SaeidN: power button. Disabled while a start/stop is in flight;
+        // the colour follows the real core process, refreshed every second
+        // so a core that dies on its own turns the button grey by itself.
+        PowerToggleCmd = ReactiveCommand.CreateFromTask(
+            TogglePowerAsync,
+            this.WhenAnyValue(x => x.IsPowerIdle));
+        this.WhenAnyValue(x => x.IsCoreRunning, x => x.IsPowerBusy)
+            .Subscribe(_ => UpdatePowerTexts());
+        RefreshPowerState();
+        _ = PollCoreRunningAsync();
 
         CopyProxyCmdToClipboardCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -359,7 +404,9 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     public async Task ChangeSystemProxyAsync(ESysProxyType type, bool blChange)
     {
-        await SysProxyHandler.UpdateSysProxy(_config, false);
+        // SaeidN: while powered off, keep the system proxy cleared; the
+        // chosen type applies when the power button starts the core again.
+        await SysProxyHandler.UpdateSysProxy(_config, !_config.GuiItem.CoreEnabled);
 
         BlSystemProxyClear = type == ESysProxyType.ForcedClear;
         BlSystemProxySet = type == ESysProxyType.ForcedChange;
@@ -476,6 +523,119 @@ public partial class StatusBarViewModel : MyReactiveObject
         await ConfigTextHandler.SaveConfig();
         ReloadRequested.Publish();
     }
+
+    #region Power (SaeidN)
+
+    private bool _powerBusyStopping;
+    private DateTime _powerBusySince;
+
+    /// <summary>
+    /// SaeidN: mark a start/stop in flight. MainWindowViewModel.Reload owns
+    /// the busy state of a start (it also covers TUN/Per-App/routing
+    /// reloads); the stop path below owns its own.
+    /// </summary>
+    public void SetPowerBusy(bool busy, bool stopping = false)
+    {
+        RxSchedulers.MainThreadScheduler.Schedule(() =>
+        {
+            _powerBusyStopping = busy && stopping;
+            if (busy && !IsPowerBusy)
+            {
+                _powerBusySince = DateTime.UtcNow;
+            }
+            IsPowerBusy = busy;
+            IsPowerIdle = !busy;
+            UpdatePowerTexts();
+        });
+    }
+
+    /// <summary>SaeidN: re-read the actual core process state into the button.</summary>
+    public void RefreshPowerState()
+    {
+        var running = CoreManager.Instance.IsCoreRunning;
+        RxSchedulers.MainThreadScheduler.Schedule(() =>
+        {
+            IsCoreRunning = running;
+            UpdatePowerTexts();
+        });
+    }
+
+    private async Task PollCoreRunningAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        while (await timer.WaitForNextTickAsync())
+        {
+            if (CoreManager.Instance.IsCoreRunning != IsCoreRunning)
+            {
+                RefreshPowerState();
+            }
+        }
+    }
+
+    private void UpdatePowerTexts()
+    {
+        PowerButtonText = IsPowerBusy
+            ? _powerBusyStopping ? ResUI.TbPowerStopping : ResUI.TbPowerStarting
+            : IsCoreRunning ? ResUI.TbPowerDisable : ResUI.TbPowerEnable;
+        PowerToolTipText = IsCoreRunning ? ResUI.TbPowerToolTipOn : ResUI.TbPowerToolTipOff;
+    }
+
+    private async Task TogglePowerAsync()
+    {
+        var action = DecidePowerAction(CoreManager.Instance.IsCoreRunning, IsPowerBusy);
+        if (action == PowerAction.None)
+        {
+            return;
+        }
+
+        if (action == PowerAction.Stop)
+        {
+            // Persist the intent first: from here on, reloads must not
+            // restart the core (MainWindowViewModel.Reload checks it).
+            _config.GuiItem.CoreEnabled = false;
+            await ConfigTextHandler.SaveConfig();
+            SetPowerBusy(true, stopping: true);
+            try
+            {
+                await CoreManager.Instance.CoreStop();
+                // The system proxy would point at a dead local port and
+                // take the whole machine offline; clear it like app exit.
+                await SysProxyHandler.UpdateSysProxy(_config, true);
+                NoticeManager.Instance.SendMessageEx(ResUI.MsgCoreStopped);
+                RunningInfoDisplay = ResUI.MsgCoreStopped;
+            }
+            finally
+            {
+                RefreshPowerState();
+                SetPowerBusy(false);
+            }
+            return;
+        }
+
+        // Start through the ordinary reload, so TUN, Per-App, routing and
+        // the system-proxy setting all apply exactly as on any reload.
+        // Reload clears the busy state when it finishes, success or not,
+        // and the button colour then shows the real process state.
+        _config.GuiItem.CoreEnabled = true;
+        await ConfigTextHandler.SaveConfig();
+        SetPowerBusy(true);
+        ReloadRequested.Publish();
+        _ = PowerBusyWatchdogAsync();
+    }
+
+    // SaeidN: a start whose reload never runs (or never ends) must not
+    // leave the button disabled forever.
+    private async Task PowerBusyWatchdogAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(90));
+        if (IsPowerBusy && DateTime.UtcNow - _powerBusySince > TimeSpan.FromSeconds(85))
+        {
+            RefreshPowerState();
+            SetPowerBusy(false);
+        }
+    }
+
+    #endregion Power (SaeidN)
 
     private bool AllowEnableTun()
     {

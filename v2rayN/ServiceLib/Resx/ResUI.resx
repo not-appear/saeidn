@@ -933,6 +933,27 @@
   <data name="TbEnableTunAs" xml:space="preserve">
     <value>Enable Tun</value>
   </data>
+  <data name="TbPowerEnable" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="TbPowerDisable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="TbPowerStarting" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
+  <data name="TbPowerStopping" xml:space="preserve">
+    <value>Stopping…</value>
+  </data>
+  <data name="TbPowerToolTipOn" xml:space="preserve">
+    <value>Core is running — click to disable</value>
+  </data>
+  <data name="TbPowerToolTipOff" xml:space="preserve">
+    <value>Core is stopped — click to enable</value>
+  </data>
+  <data name="MsgCoreStopped" xml:space="preserve">
+    <value>Core stopped</value>
+  </data>
   <data name="TbSettingsNewPort4LAN" xml:space="preserve">
     <value>New Port for LAN</value>
   </data>
