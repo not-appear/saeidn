@@ -8630,5 +8630,113 @@ namespace ServiceLib.Resx {
             }
         }
 
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string LvMirrorUrl {
+            get {
+                return ResourceManager.GetString("LvMirrorUrl", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgSubUpdateProgress {
+            get {
+                return ResourceManager.GetString("MsgSubUpdateProgress", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgSubUpdateFailedKeep {
+            get {
+                return ResourceManager.GetString("MsgSubUpdateFailedKeep", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgSubUpdateUnchanged {
+            get {
+                return ResourceManager.GetString("MsgSubUpdateUnchanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgSubUpdateCancelled {
+            get {
+                return ResourceManager.GetString("MsgSubUpdateCancelled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgSubNever {
+            get {
+                return ResourceManager.GetString("MsgSubNever", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string menuKeepTop100 {
+            get {
+                return ResourceManager.GetString("menuKeepTop100", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string menuKeepTop200 {
+            get {
+                return ResourceManager.GetString("menuKeepTop200", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgKeepTopConfirm {
+            get {
+                return ResourceManager.GetString("MsgKeepTopConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgKeepTopDone {
+            get {
+                return ResourceManager.GetString("MsgKeepTopDone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgKeepTopNothing {
+            get {
+                return ResourceManager.GetString("MsgKeepTopNothing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   SaeidN S9 string.
+        /// </summary>
+        public static string MsgDelayTestProgress {
+            get {
+                return ResourceManager.GetString("MsgDelayTestProgress", resourceCulture);
+            }
+        }
+
     }
 }

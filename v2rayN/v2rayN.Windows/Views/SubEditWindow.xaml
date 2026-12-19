@@ -164,6 +164,21 @@
                                 MinLines="4"
                                 Style="{StaticResource MyOutlinedTextBox}"
                                 TextWrapping="Wrap" />
+                            <TextBlock
+                                Margin="{StaticResource Margin4}"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource ToolbarTextBlock}"
+                                Text="{x:Static resx:ResUI.LvMirrorUrl}" />
+                            <TextBox
+                                x:Name="txtMirrorUrl"
+                                Width="400"
+                                Margin="{StaticResource Margin4}"
+                                VerticalAlignment="Center"
+                                materialDesign:HintAssist.Hint="{x:Static resx:ResUI.SubUrlTips}"
+                                AcceptsReturn="True"
+                                MinLines="4"
+                                Style="{StaticResource MyOutlinedTextBox}"
+                                TextWrapping="Wrap" />
                         </StackPanel>
                     </materialDesign:PopupBox>
 

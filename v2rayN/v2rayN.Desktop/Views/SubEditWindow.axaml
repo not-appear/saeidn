@@ -129,6 +129,21 @@
                                         MinLines="4"
                                         PlaceholderText="{x:Static resx:ResUI.SubUrlTips}"
                                         TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Margin="{StaticResource Margin4}"
+                                        VerticalAlignment="Center"
+                                        Text="{x:Static resx:ResUI.LvMirrorUrl}" />
+                                    <TextBox
+                                        x:Name="txtMirrorUrl"
+                                        Width="400"
+                                        MinHeight="100"
+                                        Margin="{StaticResource Margin4}"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Center"
+                                        Classes="TextArea"
+                                        MinLines="4"
+                                        PlaceholderText="{x:Static resx:ResUI.SubUrlTips}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>

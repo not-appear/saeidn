@@ -118,6 +118,10 @@ public partial class ProfilesViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> RemoveInvalidServerResultCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> FastRealPingCmd { get; }
 
+    // SaeidN S9: prune the current group to its best profiles.
+    public ReactiveCommand<RxVoid, RxVoid> KeepTop100Cmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> KeepTop200Cmd { get; }
+
     //servers export
     public ReactiveCommand<RxVoid, RxVoid> Export2ClientConfigCmd { get; }
 
@@ -258,6 +262,8 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await RemoveInvalidServerResult();
         });
+        KeepTop100Cmd = ReactiveCommand.CreateFromTask(async () => await KeepTopAsync(100));
+        KeepTop200Cmd = ReactiveCommand.CreateFromTask(async () => await KeepTopAsync(200));
         //servers export
         Export2ClientConfigCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -874,6 +880,87 @@ public partial class ProfilesViewModel : MyReactiveObject
         NoticeManager.Instance.Enqueue(string.Format(ResUI.RemoveInvalidServerResultTip, count));
     }
 
+    // SaeidN S9 (item 5): prune the current group to its best N profiles
+    // by delay/health. The active profile, the current selection and
+    // group/complex containers always survive; a confirm dialog shows
+    // exactly how many rows would go before anything is removed.
+    public async Task KeepTopAsync(int keepCount)
+    {
+        var subId = _config.SubIndexId;
+        if (subId.IsNullOrEmpty())
+        {
+            NoticeManager.Instance.Enqueue(ResUI.LvSubscriptionWorkflowSelectNone);
+            return;
+        }
+        var profiles = await ConfigDbQuery.ProfileItems(subId) ?? [];
+        if (profiles.Count <= keepCount)
+        {
+            NoticeManager.Instance.Enqueue(string.Format(ResUI.MsgKeepTopNothing, profiles.Count));
+            return;
+        }
+
+        var delays = (await ProfileExManager.Instance.GetProfileExs())
+            .Where(ex => ex.IndexId.IsNotEmpty())
+            .GroupBy(ex => ex.IndexId)
+            .ToDictionary(g => g.Key, g => g.First().Delay);
+        var health = (_config.SmartItem?.Health ?? [])
+            .Where(h => h.IndexId.IsNotEmpty())
+            .GroupBy(h => h.IndexId)
+            .ToDictionary(g => g.Key, g => g.First());
+        var protectedIds = new HashSet<string>();
+        if (_config.IndexId.IsNotEmpty())
+        {
+            protectedIds.Add(_config.IndexId);
+        }
+        if (SelectedProfile?.IndexId.IsNotEmpty() == true)
+        {
+            protectedIds.Add(SelectedProfile.IndexId);
+        }
+        foreach (var selected in SelectedProfiles ?? [])
+        {
+            if (selected?.IndexId.IsNotEmpty() == true)
+            {
+                protectedIds.Add(selected.IndexId);
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        var candidates = profiles.Select(profile =>
+        {
+            var delay = delays.GetValueOrDefault(profile.IndexId, 0);
+            var score = SmartLogic.Score(
+                new SmartCandidate(profile.IndexId, profile.ConfigType, profile.Remarks,
+                    delay, health.GetValueOrDefault(profile.IndexId)),
+                now, _config.SmartItem?.UdpBlocked ?? false, null, null);
+            return new KeepTopCandidate(
+                profile.IndexId,
+                delay,
+                score,
+                protectedIds.Contains(profile.IndexId) || profile.ConfigType.IsComplexType());
+        }).ToList();
+
+        var result = LargeListLogic.KeepTop(candidates, keepCount);
+        if (result.RemoveIds.Count == 0)
+        {
+            NoticeManager.Instance.Enqueue(string.Format(ResUI.MsgKeepTopNothing, profiles.Count));
+            return;
+        }
+        if (await ShowYesNoInteraction.HandleSafe(
+                string.Format(ResUI.MsgKeepTopConfirm, result.KeepIds.Count, result.RemoveIds.Count)) == false)
+        {
+            return;
+        }
+
+        var removeSet = result.RemoveIds.ToHashSet();
+        var toRemove = profiles.Where(profile => removeSet.Contains(profile.IndexId)).ToList();
+        await ConfigDbHandler.RemoveServers(toRemove);
+        await RefreshServers();
+        NoticeManager.Instance.Enqueue(
+            string.Format(ResUI.MsgKeepTopDone, result.KeepIds.Count, result.RemoveIds.Count));
+        Logging.SaveLog(
+            $"KeepTop sub={subId} keep={result.KeepIds.Count} removed={result.RemoveIds.Count}");
+    }
+
     //move server
     private async Task MoveToGroup()
     {
@@ -970,10 +1057,21 @@ public partial class ProfilesViewModel : MyReactiveObject
 
         _speedtestService ??= new SpeedtestService(_config, async (SpeedTestResult result) =>
         {
-            RxSchedulers.MainThreadScheduler.Schedule(() =>
+            // SaeidN S9: stream results into the grid in small batches.
+            // Scheduling one UI job per finished row over a 2,460-row
+            // group floods the dispatcher; rows still fill in live, just
+            // ~10x per second instead of thousands of times.
+            if (result.IndexId.IsNullOrEmpty())
             {
-                _ = SetSpeedTestResult(result);
-            });
+                RxSchedulers.MainThreadScheduler.Schedule(() =>
+                {
+                    _ = SetSpeedTestResult(result);
+                });
+            }
+            else
+            {
+                EnqueueSpeedTestResult(result);
+            }
             await Task.CompletedTask;
         });
         _speedtestService?.RunLoop(actionType, lstSelected);
@@ -982,6 +1080,47 @@ public partial class ProfilesViewModel : MyReactiveObject
     public void ServerSpeedtestStop()
     {
         _speedtestService?.ExitLoop();
+    }
+
+    private readonly ConcurrentQueue<SpeedTestResult> _speedTestQueue = new();
+    private int _speedTestFlushScheduled;
+
+    private void EnqueueSpeedTestResult(SpeedTestResult result)
+    {
+        _speedTestQueue.Enqueue(result);
+        if (Interlocked.Exchange(ref _speedTestFlushScheduled, 1) != 0)
+        {
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(100);
+            RxSchedulers.MainThreadScheduler.Schedule(() =>
+            {
+                while (_speedTestQueue.TryDequeue(out var queued))
+                {
+                    _ = SetSpeedTestResult(queued);
+                }
+                Interlocked.Exchange(ref _speedTestFlushScheduled, 0);
+                // Anything that arrived while draining gets its own flush.
+                if (!_speedTestQueue.IsEmpty
+                    && Interlocked.Exchange(ref _speedTestFlushScheduled, 1) == 0)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        await Task.Delay(100);
+                        RxSchedulers.MainThreadScheduler.Schedule(() =>
+                        {
+                            while (_speedTestQueue.TryDequeue(out var queued))
+                            {
+                                _ = SetSpeedTestResult(queued);
+                            }
+                            Interlocked.Exchange(ref _speedTestFlushScheduled, 0);
+                        });
+                    });
+                }
+            });
+        });
     }
 
     private async Task Export2ClientConfigAsync(bool blClipboard)
