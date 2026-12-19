@@ -28,26 +28,36 @@ public static class LegacyOutboundMigrator
         {
             return configContent ?? string.Empty;
         }
-        if (JsonUtils.ParseJson(configContent) is not JsonObject root
-            || root["outbounds"] is not JsonArray outbounds)
+        try
         {
-            return configContent;
-        }
+            if (JsonUtils.ParseJson(configContent) is not JsonObject root
+                || root["outbounds"] is not JsonArray outbounds)
+            {
+                return configContent;
+            }
 
-        var changed = false;
-        foreach (var outbound in outbounds.OfType<JsonObject>())
-        {
-            changed |= MigrateOutbound(outbound);
+            var changed = false;
+            foreach (var outbound in outbounds.OfType<JsonObject>())
+            {
+                changed |= MigrateOutbound(outbound);
+            }
+            if (!changed)
+            {
+                return configContent;
+            }
+            return root.ToJsonString(new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            });
         }
-        if (!changed)
+        catch
         {
+            // Never break config generation (e.g. a template outbound with a
+            // repeated key, which Xray reads last-wins but JsonNode cannot
+            // reserialize): the unmigrated config is the old behaviour.
             return configContent;
         }
-        return root.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        });
     }
 
     private static bool MigrateOutbound(JsonObject outbound)
