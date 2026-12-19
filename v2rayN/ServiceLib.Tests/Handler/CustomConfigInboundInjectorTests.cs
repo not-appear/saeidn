@@ -154,6 +154,28 @@ public class CustomConfigInboundInjectorTests
     }
 
     [Test]
+    public async Task OnlyLocalInbound_SpeedtestBindsOnlyTestPort()
+    {
+        // The delay-test core must not re-bind the config's own 10808,
+        // which the running main core already holds.
+        const string config = """
+            { "inbounds": [
+                { "tag": "socks", "port": 10808, "protocol": "socks" },
+                { "tag": "tun", "protocol": "tun" } ],
+              "outbounds": [{ "tag": "proxy", "protocol": "freedom" }] }
+            """;
+
+        var result = CustomConfigInboundInjector.Inject(config, 21080, false, 0, null,
+            onlyLocalInbound: true);
+        var inbounds = (JsonArray)Parse(result)["inbounds"]!;
+
+        await inbounds.Count.Should().BeEqualTo(1);
+        var only = (JsonObject)inbounds[0]!;
+        await only["protocol"]!.GetValue<string>().Should().BeEqualTo("mixed");
+        await only["port"]!.GetValue<int>().Should().BeEqualTo(21080);
+    }
+
+    [Test]
     public async Task Unparseable_Unchanged()
     {
         var result = CustomConfigInboundInjector.Inject("not json", 10808, true, 9000, ["firefox.exe"]);
