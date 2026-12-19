@@ -93,20 +93,20 @@ public class ProcessService : IDisposable
                 catch { }
             }
 
+            // SaeidN: whole tree on every platform; a surviving child
+            // core keeps holding the local port for the next start.
             try
             {
-                if (Utils.IsNonWindows())
+                _process.Kill(true);
+            }
+            catch
+            {
+                try
                 {
-                    _process.Kill(true);
+                    _process.Kill();
                 }
+                catch { }
             }
-            catch { }
-
-            try
-            {
-                _process.Kill();
-            }
-            catch { }
 
             // SaeidN: wait until the core is really gone; starting the
             // next core while this one still holds the local port made
@@ -173,7 +173,14 @@ public class ProcessService : IDisposable
                 }
                 catch { }
 
-                _process.Kill();
+                try
+                {
+                    _process.Kill(true);
+                }
+                catch
+                {
+                    _process.Kill();
+                }
             }
 
             _process.Dispose();

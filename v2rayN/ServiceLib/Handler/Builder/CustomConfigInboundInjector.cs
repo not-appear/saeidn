@@ -11,6 +11,15 @@ namespace ServiceLib.Handler.Builder;
 // inbound, normalize/add the TUN inbound, ensure the DNS outbound and the
 // TUN self-protection/Per-App rules — without touching the config's own
 // outbounds or its routing beyond prepending those rules.
+//
+// Hardening (S6): phone templates also write the legacy singular
+// "inbound"/"outbound" objects (Xray builds those in addition to the
+// arrays, so a legacy socks on 10808 beside the ensured mixed inbound
+// bind-fails), capitalized keys (Go's JSON matching is case-insensitive,
+// so "Port": 10808 binds too), dokodemo-door or other non-proxy inbounds
+// on the local port, duplicate tags (Xray refuses to start), and a local
+// inbound listening on a LAN address browsers never dial. All are folded
+// or removed so exactly one inbound binds the local port.
 public static class CustomConfigInboundInjector
 {
     /// <summary>Returns the config with the app's inbounds ensured, or the
@@ -29,22 +38,19 @@ public static class CustomConfigInboundInjector
                 return configContent;
             }
 
-            var inbounds = root["inbounds"] as JsonArray;
-            if (inbounds == null)
-            {
-                inbounds = [];
-                root["inbounds"] = inbounds;
-            }
-            var useFakeDns = UsesFakeDns(root);
             var changed = false;
+            var inbounds = EnsureInboundArray(root, ref changed);
+            changed |= FoldLegacyOutbound(root);
+            var useFakeDns = UsesFakeDns(root);
 
             // Local proxy inbound: browsers need HTTP proxy on this port,
             // so a socks/http-only inbound there is upgraded to mixed in
             // place (a second inbound would bind-conflict). Any other
             // inbound already binding the local port — a duplicate proxy
-            // inbound, or one whose port is written as a string/range the
-            // old check missed — is removed, or the core dies on bind
-            // ("Only one usage of each socket address...") in TUN mode.
+            // inbound, a dokodemo-door, or one whose port is written as a
+            // string/range/capitalized key the old check missed — is
+            // removed, or the core dies on bind ("Only one usage of each
+            // socket address...") in TUN mode.
             var local = inbounds.OfType<JsonObject>().FirstOrDefault(IsLocalProxyInbound(localPort));
             foreach (var duplicate in inbounds.OfType<JsonObject>()
                          .Where(t => !ReferenceEquals(t, local) && BindsPort(t, localPort)).ToList())
@@ -66,27 +72,9 @@ public static class CustomConfigInboundInjector
                 inbounds.Add(local);
                 changed = true;
             }
-            else if ((local["port"] as JsonValue)?.TryGetValue<int>(out var keptPort) != true || keptPort != localPort)
+            else
             {
-                // String/range port: pin it to the local port as a number.
-                local["port"] = localPort;
-                if (!string.Equals(Str(local, "protocol"), "mixed", StringComparison.OrdinalIgnoreCase))
-                {
-                    local["protocol"] = "mixed";
-                }
-                changed = true;
-            }
-            else if (!string.Equals(Str(local, "protocol"), "mixed", StringComparison.OrdinalIgnoreCase))
-            {
-                local["protocol"] = "mixed";
-                var settings = local["settings"] as JsonObject;
-                if (settings == null)
-                {
-                    settings = new JsonObject();
-                    local["settings"] = settings;
-                }
-                settings["udp"] = true;
-                changed = true;
+                changed |= NormalizeLocalInbound(local, localPort);
             }
             changed |= EnsureFakeDnsSniffing(local, useFakeDns);
 
@@ -103,9 +91,10 @@ public static class CustomConfigInboundInjector
                 }
             }
 
+            JsonObject? tun = null;
             if (tunEnabled)
             {
-                var tun = inbounds.OfType<JsonObject>().FirstOrDefault(t =>
+                tun = inbounds.OfType<JsonObject>().FirstOrDefault(t =>
                     string.Equals(Str(t, "protocol"), "tun", StringComparison.OrdinalIgnoreCase));
                 // Duplicate TUN inbounds fight over the same device name.
                 foreach (var duplicate in inbounds.OfType<JsonObject>()
@@ -120,6 +109,11 @@ public static class CustomConfigInboundInjector
                 {
                     tun = new JsonObject { ["tag"] = "tun", ["protocol"] = "tun" };
                     inbounds.Add(tun);
+                    changed = true;
+                }
+                if (Str(tun, "tag").IsNullOrEmpty())
+                {
+                    SetCanonical(tun, "tag", "tun");
                     changed = true;
                 }
                 // Normalize an Android TUN inbound (name/MTU only, no
@@ -153,10 +147,21 @@ public static class CustomConfigInboundInjector
                     changed = true;
                 }
                 changed |= EnsureFakeDnsSniffing(tun, useFakeDns);
+            }
 
+            // Duplicate tags make Xray refuse to start; rename later
+            // duplicates (routing references keep matching the first).
+            changed |= DedupeTags(inbounds);
+            if (root["outbounds"] is JsonArray outbounds)
+            {
+                changed |= DedupeTags(outbounds);
+            }
+
+            if (tunEnabled && tun != null)
+            {
                 try
                 {
-                    changed |= EnsureTunRules(root, perAppApps);
+                    changed |= EnsureTunRules(root, perAppApps, Str(local, "tag"), Str(tun, "tag"));
                 }
                 catch
                 {
@@ -174,17 +179,161 @@ public static class CustomConfigInboundInjector
                 Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             });
         }
-        catch
+        catch (Exception ex)
         {
             // Never break config generation: verbatim is the old behaviour.
+            Logging.SaveLog($"CustomConfigInboundInjector: injection failed, using verbatim config: {ex}");
             return configContent;
         }
+    }
+
+    // "inbounds" as an array, folding in a legacy singular "inbound"
+    // object (and an "inbounds" mistakenly written as one object): Xray
+    // builds the singular form in addition to the array, so leaving it
+    // beside the ensured inbounds can bind the local port twice.
+    private static JsonArray EnsureInboundArray(JsonObject root, ref bool changed)
+    {
+        JsonArray inbounds;
+        switch (root["inbounds"])
+        {
+            case JsonArray array:
+                inbounds = array;
+                break;
+            case JsonObject single:
+                inbounds = [single.DeepClone()];
+                root["inbounds"] = inbounds;
+                changed = true;
+                break;
+            default:
+                inbounds = [];
+                root["inbounds"] = inbounds;
+                changed = true;
+                break;
+        }
+        if (root["inbound"] is JsonObject legacy)
+        {
+            inbounds.Add(legacy.DeepClone());
+            root.Remove("inbound");
+            changed = true;
+        }
+        else if (root.ContainsKey("inbound"))
+        {
+            root.Remove("inbound");
+            changed = true;
+        }
+        return inbounds;
+    }
+
+    // Legacy singular "outbound": fold it into "outbounds" when that is
+    // missing/empty (it is then the config's only/default outbound), and
+    // drop it when its tag duplicates an array outbound (Xray refuses
+    // duplicate outbound tags). A distinct legacy outbound beside the
+    // array is left alone: its position in Xray's outbound order is not
+    // something to guess at.
+    private static bool FoldLegacyOutbound(JsonObject root)
+    {
+        if (root["outbound"] is not JsonObject legacy)
+        {
+            return root.Remove("outbound");
+        }
+        var outbounds = root["outbounds"] as JsonArray;
+        if (outbounds is not { Count: > 0 })
+        {
+            root["outbounds"] = new JsonArray(legacy.DeepClone());
+            root.Remove("outbound");
+            return true;
+        }
+        var tag = Str(legacy, "tag");
+        if (tag.IsNotEmpty() && outbounds.OfType<JsonObject>().Any(t => Str(t, "tag") == tag))
+        {
+            root.Remove("outbound");
+            return true;
+        }
+        return false;
+    }
+
+    // The kept local inbound, pinned to the local port as a number,
+    // upgraded to mixed, and listening where browsers dial it.
+    private static bool NormalizeLocalInbound(JsonObject local, int localPort)
+    {
+        var changed = false;
+        if (Get(local, "port") is not JsonValue { } portValue
+            || portValue.GetValueKind() != JsonValueKind.Number
+            || !portValue.TryGetValue<int>(out var keptPort)
+            || keptPort != localPort)
+        {
+            // String/range/capitalized-key port: pin it as a number.
+            SetCanonical(local, "port", localPort);
+            changed = true;
+        }
+        if (!string.Equals(Str(local, "protocol"), "mixed", StringComparison.OrdinalIgnoreCase))
+        {
+            SetCanonical(local, "protocol", "mixed");
+            var settings = local["settings"] as JsonObject;
+            if (settings == null)
+            {
+                settings = new JsonObject();
+                local["settings"] = settings;
+            }
+            settings["udp"] = true;
+            changed = true;
+        }
+        var listen = Str(local, "listen");
+        if (listen.IsNotEmpty() && !IsLoopbackListen(listen))
+        {
+            // e.g. a LAN address from the phone template: the system
+            // proxy dials 127.0.0.1, so nothing would connect.
+            SetCanonical(local, "listen", "127.0.0.1");
+            changed = true;
+        }
+        if (Str(local, "tag").IsNullOrEmpty())
+        {
+            SetCanonical(local, "tag", "socks");
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static bool IsLoopbackListen(string listen) =>
+        listen.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+        || listen.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+        || listen.Equals("::1", StringComparison.OrdinalIgnoreCase)
+        || listen.Equals("[::1]", StringComparison.OrdinalIgnoreCase)
+        || listen.Equals("0.0.0.0", StringComparison.OrdinalIgnoreCase)
+        || listen.Equals("::", StringComparison.OrdinalIgnoreCase)
+        || listen.Equals("[::]", StringComparison.OrdinalIgnoreCase);
+
+    private static bool DedupeTags(JsonArray items)
+    {
+        var changed = false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items.OfType<JsonObject>())
+        {
+            var tag = Str(item, "tag");
+            if (tag.IsNullOrEmpty())
+            {
+                continue;
+            }
+            if (seen.Add(tag))
+            {
+                continue;
+            }
+            var renamed = tag;
+            var suffix = 2;
+            while (!seen.Add(renamed = $"{tag}-{suffix++}"))
+            {
+            }
+            SetCanonical(item, "tag", renamed);
+            changed = true;
+        }
+        return changed;
     }
 
     // DNS hijack + self-protection + Per-App rules at the top of routing,
     // mirroring the normal TUN generation. Only added when the config has
     // the outbounds they point at; the dns outbound is ensured.
-    private static bool EnsureTunRules(JsonObject root, IReadOnlyList<string>? perAppApps)
+    private static bool EnsureTunRules(JsonObject root, IReadOnlyList<string>? perAppApps,
+        string? localTag, string? tunTag)
     {
         var changed = false;
         if (!HasOutbound(root, Global.DnsOutboundTag))
@@ -236,7 +385,11 @@ public static class CustomConfigInboundInjector
             prepend.Add(Rule(("port", "53"), ("process", Strings(apps)), ("outboundTag", Global.DnsOutboundTag)));
             prepend.Add(Rule(("process", Strings(apps)), ("outboundTag", Global.DirectTag)));
         }
-        prepend.Add(Rule(("inboundTag", Strings("tun", "socks")), ("port", "53"),
+        // The config's own inbound tags, not assumed "tun"/"socks": a
+        // template naming them "tun-in"/"socks-in" would never match.
+        var inboundTags = new[] { tunTag, localTag }
+            .Where(t => t.IsNotEmpty()).Distinct().ToList();
+        prepend.Add(Rule(("inboundTag", Strings(inboundTags)), ("port", "53"),
             ("outboundTag", Global.DnsOutboundTag)));
 
         for (var i = prepend.Count - 1; i >= 0; i--)
@@ -273,7 +426,7 @@ public static class CustomConfigInboundInjector
         var destOverride = new JsonArray("http", "tls", "quic");
         if (useFakeDns)
         {
-            destOverride.Add("fakedns");
+            destOverride.Add(JsonValue.Create("fakedns"));
         }
         return new JsonObject { ["enabled"] = true, ["destOverride"] = destOverride };
     }
@@ -290,19 +443,22 @@ public static class CustomConfigInboundInjector
             sniffing["destOverride"] = new JsonArray("fakedns");
             return true;
         }
-        if (destOverride.Any(t => t?.GetValue<string>() == "fakedns"))
+        if (destOverride.Any(t => SafeString(t) == "fakedns"))
         {
             return false;
         }
-        destOverride.Add("fakedns");
+        // JsonValue.Create, not Add(string): the parsed node's options
+        // have no type metadata in the AOT build and Add<T> throws,
+        // aborting the whole injection.
+        destOverride.Add(JsonValue.Create("fakedns"));
         return true;
     }
 
     private static bool UsesFakeDns(JsonObject root) =>
         root["dns"] is JsonObject dns
         && dns["servers"] is JsonArray servers
-        && servers.Any(t => t?.GetValue<string>() == "fakedns"
-            || (t is JsonObject server && Str(server, "address") == "fakedns"));
+        && servers.Any(t => SafeString(t) == "fakedns"
+                            || (t is JsonObject server && Str(server, "address") == "fakedns"));
 
     private static bool SetIfMissing(JsonObject obj, string key, string value)
     {
@@ -326,7 +482,7 @@ public static class CustomConfigInboundInjector
     // missing one meant adding a second inbound on the same port.
     private static bool BindsPort(JsonObject inbound, int localPort)
     {
-        if (inbound["port"] is not JsonValue value)
+        if (Get(inbound, "port") is not JsonValue value)
         {
             return false;
         }
@@ -338,7 +494,7 @@ public static class CustomConfigInboundInjector
         {
             return (int)number == localPort;
         }
-        if (value.TryGetValue<string>(out var text) && text.IsNotEmpty())
+        if (SafeString(value) is { } text && text.IsNotEmpty())
         {
             var parts = text.Split('-', 2);
             if (int.TryParse(parts[0].Trim(), out var from))
@@ -354,6 +510,45 @@ public static class CustomConfigInboundInjector
         root["outbounds"] is JsonArray outbounds
         && outbounds.OfType<JsonObject>().Any(t => Str(t, "tag") == tag);
 
-    private static string? Str(JsonObject obj, string key) =>
-        (obj[key] as JsonValue)?.TryGetValue<string>(out var value) == true ? value : null;
+    // Go's encoding/json matches keys case-insensitively, so a template
+    // writing "Port"/"Protocol"/"Tag" still binds; read keys that way too.
+    private static JsonNode? Get(JsonObject obj, string key)
+    {
+        if (obj.TryGetPropertyValue(key, out var exact))
+        {
+            return exact;
+        }
+        foreach (var (name, value) in obj)
+        {
+            if (name.Equals(key, StringComparison.OrdinalIgnoreCase))
+            {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    // Set the canonical key, dropping case variants so the output does
+    // not carry both "Port" and "port" for Xray to choose between.
+    private static void SetCanonical(JsonObject obj, string key, JsonNode value)
+    {
+        foreach (var name in obj.Select(t => t.Key)
+                     .Where(name => !name.Equals(key, StringComparison.Ordinal)
+                                    && name.Equals(key, StringComparison.OrdinalIgnoreCase))
+                     .ToList())
+        {
+            obj.Remove(name);
+        }
+        obj[key] = value;
+    }
+
+    private static string? Str(JsonObject obj, string key) => SafeString(Get(obj, key));
+
+    // TryGetValue<string> throws on a number-backed JsonValue instead of
+    // returning false; a template writing "tag": 123 or a numeric dns
+    // server must not abort the whole injection.
+    private static string? SafeString(JsonNode? node) =>
+        node is JsonValue value && value.GetValueKind() == JsonValueKind.String
+            ? value.GetValue<string>()
+            : null;
 }
