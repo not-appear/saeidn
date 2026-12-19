@@ -107,6 +107,22 @@ public static class SubscriptionUpdateLogic
         }
 
         var trimmed = content.Trim();
+
+        // WireGuard / Clash shapes first: their text can look base64-ish
+        // to a lenient check and must not be decoded into garbage.
+        if (trimmed.Contains("[Interface]", StringComparison.OrdinalIgnoreCase)
+            && trimmed.Contains("[Peer]", StringComparison.OrdinalIgnoreCase))
+        {
+            return Math.Max(1, CountOccurrences(trimmed, "[Interface]"));
+        }
+        if (trimmed.Contains("proxies:", StringComparison.OrdinalIgnoreCase))
+        {
+            var clash = trimmed.Split('\n').Count(line =>
+                line.TrimStart().StartsWith("- name:", StringComparison.OrdinalIgnoreCase)
+                || line.TrimStart().StartsWith("- {name:", StringComparison.OrdinalIgnoreCase));
+            return Math.Max(clash, 1);
+        }
+
         if (Utils.IsBase64String(trimmed))
         {
             var decoded = Utils.Base64Decode(trimmed);
@@ -130,20 +146,6 @@ public static class SubscriptionUpdateLogic
                 return Math.Max(1, CountOccurrences(trimmed, "\"protocol\""));
             }
             return 0;
-        }
-
-        if (trimmed.Contains("[Interface]", StringComparison.OrdinalIgnoreCase)
-            && trimmed.Contains("[Peer]", StringComparison.OrdinalIgnoreCase))
-        {
-            return Math.Max(1, CountOccurrences(trimmed, "[Interface]"));
-        }
-
-        if (trimmed.Contains("proxies:", StringComparison.OrdinalIgnoreCase))
-        {
-            var clash = trimmed.Split('\n').Count(line =>
-                line.TrimStart().StartsWith("- name:", StringComparison.OrdinalIgnoreCase)
-                || line.TrimStart().StartsWith("- {name:", StringComparison.OrdinalIgnoreCase));
-            return Math.Max(clash, 1);
         }
 
         return 0;
