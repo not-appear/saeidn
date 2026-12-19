@@ -7,7 +7,7 @@ namespace ServiceLib.Services.CoreConfig;
 /// The TUN state is taken as a snapshot so the generated config always agrees
 /// with the launch elevation decision (see CoreManager.ShouldRunAsSudo).
 /// </summary>
-public class CoreConfigClashService(Config config, bool isTunEnabled)
+public class CoreConfigClashService(Config config, bool isTunEnabled, bool isConcord = false)
 {
     private static readonly string _tag = "CoreConfigClashService";
 
@@ -119,6 +119,19 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
                 }
             }
 
+            // SaeidN: Per-App bypass for Clash-YAML cores (mihomo and the
+            // experimental Concord): process rules first, so ticked apps go
+            // direct before any user rule can proxy them.
+            ApplyPerAppBypass(fileContent);
+
+            if (isConcord
+                && fileContent.Children.TryGetValue(new YamlScalarNode("tun"), out var tunNode)
+                && tunNode is YamlMappingNode tunMap)
+            {
+                // Concord has no tun.stack; drop the inert mihomo key.
+                tunMap.Children.Remove(new YamlScalarNode("stack"));
+            }
+
             //Mixin
             try
             {
@@ -169,6 +182,39 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             return ret;
         }
     }
+
+    private void ApplyPerAppBypass(YamlMappingNode fileContent)
+    {
+        if (config.PerAppItem is not { Enabled: true } || config.PerAppItem.Apps is not { Count: > 0 })
+        {
+            return;
+        }
+        var rules = PerAppRules(config.PerAppItem.Apps);
+        if (rules.Count == 0)
+        {
+            return;
+        }
+        fileContent.Children[new YamlScalarNode("find-process-mode")] = new YamlScalarNode("always");
+        var rulesKey = new YamlScalarNode("rules");
+        if (!fileContent.Children.TryGetValue(rulesKey, out var existing)
+            || existing is not YamlSequenceNode sequence)
+        {
+            sequence = new YamlSequenceNode();
+            fileContent.Children[rulesKey] = sequence;
+        }
+        for (var i = rules.Count - 1; i >= 0; i--)
+        {
+            sequence.Children.Insert(0, new YamlScalarNode(rules[i]));
+        }
+    }
+
+    public static List<string> PerAppRules(IEnumerable<string> apps)
+        => apps.Where(t => t.IsNotEmpty())
+            .Select(t => t.Split('\\', '/').LastOrDefault() ?? string.Empty)
+            .Where(t => t.IsNotEmpty())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(t => $"PROCESS-NAME,{t},DIRECT")
+            .ToList();
 
     private async Task MixinContent(YamlMappingNode fileContent, ProfileItem node)
     {

@@ -169,7 +169,11 @@ public class CoreManager
     private async Task LoadCoreInTurn(CoreConfigContext mainContext, CoreConfigContext? preContext)
     {
         var node = mainContext.Node;
-        var fileName = Utils.GetBinConfigPath(Global.CoreConfigFileName);
+        // SaeidN: Concord gets a .yaml name so it parses the Clash YAML as YAML
+        var configFileName = AppManager.Instance.GetCoreType(node, node.ConfigType) == ECoreType.concord
+            ? "config.yaml"
+            : Global.CoreConfigFileName;
+        var fileName = Utils.GetBinConfigPath(configFileName);
         var result = await CoreConfigHandler.GenerateClientConfig(mainContext, fileName);
         if (result.Success != true)
         {
@@ -200,7 +204,7 @@ public class CoreManager
             await WindowsUtils.RemoveTunDevice();
         }
 
-        if (!await CoreStart(mainContext))
+        if (!await CoreStart(mainContext, configFileName))
         {
             return;
         }
@@ -340,14 +344,14 @@ public class CoreManager
 
     #region Private
 
-    private async Task<bool> CoreStart(CoreConfigContext context)
+    private async Task<bool> CoreStart(CoreConfigContext context, string configFileName = Global.CoreConfigFileName)
     {
         var node = context.Node;
         var coreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
 
         var displayLog = node.ConfigType != EConfigType.Custom || node.DisplayLog;
-        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, displayLog, true, context.IsTunEnabled);
+        var proc = await RunProcess(coreInfo, configFileName, displayLog, true, context.IsTunEnabled);
         if (proc is null)
         {
             return false;
@@ -478,7 +482,7 @@ public class CoreManager
     public static bool ShouldRunAsSudo(bool isTunLaunch, ECoreType? coreType, bool isNonWindows)
     {
         return isTunLaunch
-            && coreType is ECoreType.sing_box or ECoreType.mihomo or ECoreType.Xray
+            && coreType is ECoreType.sing_box or ECoreType.mihomo or ECoreType.concord or ECoreType.Xray
             && isNonWindows;
     }
 

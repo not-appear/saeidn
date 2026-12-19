@@ -18,6 +18,8 @@ public static class CoreConfigHandler
             result = node.CoreType switch
             {
                 ECoreType.mihomo => await new CoreConfigClashService(config, context.IsTunEnabled).GenerateClientCustomConfig(node, fileName),
+                // SaeidN: Concord reads the same Clash/mihomo YAML (experimental)
+                ECoreType.concord => await new CoreConfigClashService(config, context.IsTunEnabled, isConcord: true).GenerateClientCustomConfig(node, fileName),
                 _ => await GenerateClientCustomConfig(node, fileName)
             };
         }
