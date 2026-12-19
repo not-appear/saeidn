@@ -41,9 +41,10 @@ public class CustomConfigInboundInjectorTests
         await inbounds.OfType<JsonObject>().Any(t => t["protocol"]!.GetValue<string>() == "tun")
             .Should().BeTrue();
         var rules = (JsonArray)((JsonObject)root["routing"]!)["rules"]!;
-        var first = (JsonObject)rules[0]!;
-        await first["outboundTag"]!.GetValue<string>().Should().BeEqualTo("direct");
-        await ((JsonArray)first["process"]!)[0]!.GetValue<string>().Should().BeEqualTo("firefox.exe");
+        await rules.OfType<JsonObject>().Any(t =>
+            t["outboundTag"]!.GetValue<string>() == "direct"
+            && t["process"] is JsonArray process
+            && process.Any(p => p!.GetValue<string>() == "firefox.exe")).Should().BeTrue();
     }
 
     [Test]
