@@ -178,7 +178,9 @@ public partial class ProfilesView
 
     public void RefreshServersBiz()
     {
-        if (lstProfiles.SelectedIndex > 0)
+        // SaeidN: ScrollIntoView deep into a 10k-row virtualized grid can
+        // force measuring thousands of rows; only scroll for near rows.
+        if (lstProfiles.SelectedIndex is > 0 and < 500)
         {
             lstProfiles.ScrollIntoView(lstProfiles.SelectedItem, null);
         }
