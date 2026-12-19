@@ -54,6 +54,12 @@ public class NaiveFmt : BaseFmt
             };
         }
 
+        // SaeidN S10: Naive is always TLS (a padding= param needs no handling)
+        if (item.StreamSecurity.IsNullOrEmpty())
+        {
+            item.StreamSecurity = Global.StreamSecurity;
+        }
+
         item.SetProtocolExtra(protocolExtra);
         return item;
     }

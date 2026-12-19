@@ -309,7 +309,10 @@ public partial class CoreConfigSingboxService
                     {
                         outbound.uuid = _node.Username;
                         outbound.password = _node.Password;
-                        outbound.congestion_control = protocolExtra.CongestionControl;
+                        outbound.congestion_control = protocolExtra.CongestionControl.NullIfEmpty();
+                        // SaeidN S10: what a Hiddify-panel tuic:// link carries
+                        outbound.udp_relay_mode = protocolExtra.TuicUdpRelayMode.NullIfEmpty();
+                        outbound.zero_rtt_handshake = protocolExtra.TuicZeroRtt == true ? true : null;
                         break;
                     }
                 case EConfigType.Anytls:
@@ -445,7 +448,13 @@ public partial class CoreConfigSingboxService
     {
         try
         {
-            if (_node.StreamSecurity is not (Global.StreamSecurityReality or Global.StreamSecurity))
+            // SaeidN S10: TUIC/AnyTLS/Naive/Hysteria2 are TLS by definition in
+            // sing-box; a restored profile with a blank StreamSecurity still
+            // gets its tls block instead of a config the core refuses.
+            var implicitTls = _node.ConfigType is EConfigType.TUIC or EConfigType.Anytls
+                or EConfigType.Naive or EConfigType.Hysteria2;
+            if (_node.StreamSecurity is not (Global.StreamSecurityReality or Global.StreamSecurity)
+                && !implicitTls)
             {
                 return;
             }
@@ -476,7 +485,8 @@ public partial class CoreConfigSingboxService
                 enabled = true,
                 server_name = serverName,
                 insecure = _node.GetAllowInsecure(),
-                alpn = _node.GetAlpn(),
+                // SaeidN S10: TUIC speaks h3; default it when the profile has none
+                alpn = _node.GetAlpn() ?? (_node.ConfigType == EConfigType.TUIC ? ["h3"] : null),
             };
             // sing-box rejects fragment on naive outbounds.
             if (_config.CoreBasicItem.EnableFragment == true && _node.ConfigType != EConfigType.Naive)

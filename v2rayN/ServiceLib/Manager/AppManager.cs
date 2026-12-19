@@ -200,13 +200,20 @@ public sealed class AppManager
 
     public ECoreType GetCoreType(ProfileItem? profileItem, EConfigType eConfigType)
     {
-        if (profileItem?.CoreType != null)
-        {
-            return (ECoreType)profileItem.CoreType;
-        }
+        return GetCoreChoice(profileItem, eConfigType).Core;
+    }
 
+    /// <summary>
+    /// SaeidN S10: the core for a profile and why — user pick first, then the
+    /// Settings per-protocol pick, then the auto protocol -&gt; core table
+    /// (<see cref="CoreRouting" />). An impossible pick (TUIC on Xray, XHTTP
+    /// on sing-box) is rerouted instead of failing validation.
+    /// </summary>
+    public CoreRouting.CoreChoice GetCoreChoice(ProfileItem? profileItem, EConfigType eConfigType)
+    {
         var item = CurrentConfig.CoreTypeItem?.FirstOrDefault(it => it.ConfigType == eConfigType);
-        return item?.CoreType ?? ECoreType.Xray;
+        return CoreRouting.Resolve(profileItem?.CoreType, item?.CoreType, eConfigType,
+            profileItem?.GetNetwork());
     }
 
     #endregion Core Type
