@@ -47,3 +47,25 @@ public class ProfilesViewModelPinnedSubTests
         }
     }
 }
+
+// SaeidN: a refresh must not reset the group being viewed back to "All".
+public class ProfilesViewModelSelectedSubTests
+{
+    private static SubItem Sub(string? id) => new() { Id = id, Remarks = id ?? "All" };
+
+    [Test]
+    public async Task ResolveSelectedSub_KeepsCurrentGroup()
+    {
+        var subs = new List<SubItem> { Sub(null), Sub("a"), Sub("b") };
+        await ProfilesViewModel.ResolveSelectedSub(subs, "b", "a")!.Id.Should().BeEqualTo("b");
+    }
+
+    [Test]
+    public async Task ResolveSelectedSub_FallsBackToSavedThenAll()
+    {
+        var subs = new List<SubItem> { Sub(null), Sub("a") };
+        await ProfilesViewModel.ResolveSelectedSub(subs, "gone", "a")!.Id.Should().BeEqualTo("a");
+        await ProfilesViewModel.ResolveSelectedSub(subs, "gone", "also-gone")!.Remarks.Should().BeEqualTo("All");
+        await ProfilesViewModel.ResolveSelectedSub(subs, null, null)!.Remarks.Should().BeEqualTo("All");
+    }
+}
