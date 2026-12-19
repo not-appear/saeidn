@@ -45,19 +45,38 @@
         <Grid>
             <DockPanel>
                 <WrapPanel Margin="{StaticResource Margin4}" DockPanel.Dock="Top">
-                    <ListBox
-                        x:Name="lstGroup"
-                        MaxHeight="200"
+                    <!--  SaeidN: searchable group selector; one row however many subscriptions exist  -->
+                    <ComboBox
+                        x:Name="cmbGroup"
+                        Width="280"
+                        Margin="{StaticResource MarginLeftRight4}"
+                        VerticalAlignment="Center"
+                        materialDesign:HintAssist.Hint="{x:Static resx:ResUI.menuSubscription}"
                         AutomationProperties.Name="{x:Static resx:ResUI.menuSubscription}"
-                        FontSize="{DynamicResource StdFontSize}"
-                        ItemContainerStyle="{StaticResource MyChipListBoxItem}"
-                        Style="{StaticResource MaterialDesignChoiceChipPrimaryOutlineListBox}">
-                        <ListBox.ItemTemplate>
+                        IsEditable="True"
+                        IsTextSearchEnabled="False"
+                        MaxDropDownHeight="420"
+                        StaysOpenOnEdit="True"
+                        Style="{StaticResource MyOutlinedTextComboBox}"
+                        TextSearch.TextPath="Remarks"
+                        ToolTip="{x:Static resx:ResUI.menuSubscription}">
+                        <ComboBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Remarks}" />
+                                <DockPanel MinWidth="240">
+                                    <TextBlock
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        DockPanel.Dock="Right"
+                                        Opacity="0.55"
+                                        Text="{Binding ServerCount}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Text="{Binding Remarks}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
                     <Button
                         x:Name="btnAutofitColumnWidth"
