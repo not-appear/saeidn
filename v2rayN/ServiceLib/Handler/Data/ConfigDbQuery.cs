@@ -15,6 +15,24 @@ public class ConfigDbQuery
             .ToListAsync();
     }
 
+    // SaeidN S7: capped profile sample for diagnostics family probes.
+    // At most 60 rows per family leave the database, however many profiles
+    // exist (10k+), so opening diagnostics never loads the whole table.
+    public static async Task<List<ProfileItem>> DiagnosticsProfileSample()
+    {
+        var result = new List<ProfileItem>();
+        result.AddRange(await SQLiteHelper.Instance.TableAsync<ProfileItem>()
+            .Where(t => t.ConfigType == EConfigType.VLESS && t.StreamSecurity == Global.StreamSecurityReality)
+            .Take(60).ToListAsync());
+        result.AddRange(await SQLiteHelper.Instance.TableAsync<ProfileItem>()
+            .Where(t => t.ConfigType == EConfigType.Hysteria2).Take(60).ToListAsync());
+        result.AddRange(await SQLiteHelper.Instance.TableAsync<ProfileItem>()
+            .Where(t => t.ConfigType == EConfigType.TUIC).Take(60).ToListAsync());
+        result.AddRange(await SQLiteHelper.Instance.TableAsync<ProfileItem>()
+            .Where(t => t.ConfigType == EConfigType.WireGuard).Take(60).ToListAsync());
+        return result;
+    }
+
     // SaeidN: server count per subscription group, for the group selector dropdown.
     public static async Task<List<SubProfileCount>> ProfileCountBySub()
     {

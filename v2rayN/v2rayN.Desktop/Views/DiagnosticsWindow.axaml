@@ -1,0 +1,111 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.DiagnosticsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="{x:Static resx:ResUI.TbDiagnosticsTitle}"
+    Width="760"
+    Height="680"
+    x:DataType="vms:DiagnosticsViewModel"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <Window.Styles>
+        <Style Selector="TextBlock.sym-ok">
+            <Setter Property="Foreground" Value="#2E9E4F" />
+        </Style>
+        <Style Selector="TextBlock.sym-warn">
+            <Setter Property="Foreground" Value="#D98E00" />
+        </Style>
+        <Style Selector="TextBlock.sym-fail">
+            <Setter Property="Foreground" Value="#C62828" />
+        </Style>
+    </Window.Styles>
+    <DockPanel Margin="{StaticResource Margin8}">
+        <TextBlock
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            Text="{x:Static resx:ResUI.TbDiagnosticsHint}"
+            TextWrapping="Wrap" />
+        <TextBlock
+            x:Name="txtStatusLine"
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            FontWeight="SemiBold"
+            TextWrapping="Wrap" />
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            HorizontalAlignment="Center"
+            DockPanel.Dock="Bottom"
+            Orientation="Horizontal">
+            <Button
+                x:Name="btnRun"
+                MinWidth="110"
+                Content="{x:Static resx:ResUI.TbDiagnosticsRun}" />
+            <Button
+                x:Name="btnCancel"
+                MinWidth="110"
+                Margin="{StaticResource MarginLr8}"
+                Content="{x:Static resx:ResUI.TbDiagnosticsCancel}" />
+            <Button
+                x:Name="btnCopy"
+                MinWidth="110"
+                Margin="{StaticResource MarginLr8}"
+                Content="{x:Static resx:ResUI.TbDiagnosticsCopy}" />
+            <Button
+                x:Name="btnClose"
+                MinWidth="110"
+                Margin="{StaticResource MarginLr8}"
+                Content="{x:Static resx:ResUI.TbCancel}"
+                IsCancel="True" />
+        </StackPanel>
+        <StackPanel Margin="{StaticResource Margin4}" DockPanel.Dock="Bottom">
+            <TextBlock
+                FontWeight="SemiBold"
+                Text="{x:Static resx:ResUI.TbDiagnosticsSummary}" />
+            <TextBox
+                x:Name="txtSummary"
+                MinHeight="70"
+                MaxHeight="150"
+                IsReadOnly="True"
+                TextWrapping="Wrap" />
+        </StackPanel>
+        <ListBox
+            x:Name="lstResults"
+            Margin="{StaticResource Margin4}"
+            ItemsSource="{Binding Rows}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vms:DiagRowViewModel">
+                    <StackPanel Margin="4,3">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Width="22"
+                                Classes.sym-fail="{Binding IsFail}"
+                                Classes.sym-ok="{Binding IsOk}"
+                                Classes.sym-warn="{Binding IsWarn}"
+                                FontWeight="Bold"
+                                Text="{Binding Symbol}" />
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                            <TextBlock
+                                Margin="8,0,0,0"
+                                Opacity="0.6"
+                                Text="{Binding Group}" />
+                        </StackPanel>
+                        <TextBlock
+                            Margin="22,1,0,0"
+                            Opacity="0.75"
+                            Text="{Binding Detail}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            Margin="22,1,0,0"
+                            Text="{Binding Verdict}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>
