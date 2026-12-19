@@ -246,15 +246,24 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
         foreach (var it in Enum.GetValues<EConfigType>())
         {
-            if (_config.CoreTypeItem.FindIndex(t => t.ConfigType == it) >= 0)
+            var existing = _config.CoreTypeItem.FirstOrDefault(t => t.ConfigType == it);
+            if (existing != null)
             {
+                // SaeidN S10: a stored pick that cannot run the protocol at all
+                // (the old all-Xray default left TUIC/AnyTLS/Naive on Xray) is
+                // corrected to the auto core, so Settings shows what will run.
+                if (!CoreRouting.CanRun(existing.CoreType, it))
+                {
+                    existing.CoreType = CoreRouting.AutoFor(it).Core;
+                }
                 continue;
             }
 
             _config.CoreTypeItem.Add(new CoreTypeItem()
             {
                 ConfigType = it,
-                CoreType = ECoreType.Xray
+                // SaeidN S10: the auto protocol -> core table, not all-Xray
+                CoreType = CoreRouting.AutoFor(it).Core
             });
         }
         _config.CoreTypeItem.ForEach(it =>
