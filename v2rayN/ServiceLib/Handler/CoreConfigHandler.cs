@@ -20,7 +20,7 @@ public static class CoreConfigHandler
                 ECoreType.mihomo => await new CoreConfigClashService(config, context.IsTunEnabled).GenerateClientCustomConfig(node, fileName),
                 // SaeidN: Concord reads the same Clash/mihomo YAML (experimental)
                 ECoreType.concord => await new CoreConfigClashService(config, context.IsTunEnabled, isConcord: true).GenerateClientCustomConfig(node, fileName),
-                _ => await GenerateClientCustomConfig(node, fileName)
+                _ => await GenerateClientCustomConfig(context, node, fileName)
             };
         }
         else if (context.RunCoreType == ECoreType.sing_box)
@@ -43,7 +43,7 @@ public static class CoreConfigHandler
         return result;
     }
 
-    private static async Task<RetResult> GenerateClientCustomConfig(ProfileItem node, string? fileName)
+    private static async Task<RetResult> GenerateClientCustomConfig(CoreConfigContext context, ProfileItem node, string? fileName)
     {
         var ret = new RetResult();
         try
@@ -74,11 +74,20 @@ public static class CoreConfigHandler
             }
             // SaeidN: a verbatim custom config may still use legacy
             // vnext/servers outbound settings current Xray removed; migrate
-            // on the way through, plain copy when it does not parse.
+            // on the way through, plain copy when it does not parse. Also
+            // ensure the app's mixed/TUN inbounds exist: a custom config
+            // from a phone subscription has neither on this machine, so the
+            // core started but no traffic could enter in either mode.
             try
             {
                 var customContent = await File.ReadAllTextAsync(addressFileName);
                 var migrated = LegacyOutboundMigrator.Migrate(customContent);
+                var config = ConfigTextHandler.Config;
+                migrated = CustomConfigInboundInjector.Inject(migrated,
+                    AppManager.Instance.GetLocalPort(EInboundProtocol.socks),
+                    context.IsTunEnabled,
+                    config.TunModeItem.Mtu,
+                    config.PerAppItem is { Enabled: true } ? config.PerAppItem.Apps : null);
                 if (migrated != customContent)
                 {
                     await File.WriteAllTextAsync(fileName, migrated);
