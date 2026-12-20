@@ -52,7 +52,7 @@
                         AutomationProperties.Name="Power">
                         <Button.Style>
                             <Style TargetType="Button">
-                                <Setter Property="Background" Value="#8A8A8A" />
+                                <Setter Property="Background" Value="#737373" />
                                 <Setter Property="Foreground" Value="White" />
                                 <Setter Property="Cursor" Value="Hand" />
                                 <Setter Property="Template">
@@ -73,13 +73,13 @@
                                 </Setter>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsCoreRunning}" Value="True">
-                                        <Setter Property="Background" Value="#2E9E4F" />
+                                        <Setter Property="Background" Value="#16A34A" />
                                     </DataTrigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter Property="Opacity" Value="0.85" />
                                     </Trigger>
                                     <Trigger Property="IsEnabled" Value="False">
-                                        <Setter Property="Opacity" Value="0.55" />
+                                        <Setter Property="Opacity" Value="0.85" />
                                         <Setter Property="Cursor" Value="Wait" />
                                     </Trigger>
                                 </Style.Triggers>

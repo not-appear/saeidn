@@ -305,6 +305,11 @@ public partial class MainWindowViewModel : MyReactiveObject
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(x => { _ = RefreshServersDispatcherAsync(); });
 
+        // SaeidN S11: smart select / auto-fallback changed the default
+        // server; move the grid highlight to the winner.
+        SmartSelectService.Instance.DefaultServerChangedAsync =
+            indexId => ProfilesViewModel.SelectDefaultProfileAsync(indexId);
+
         var vmReloadRequestedList = new List<IObservable<RxVoid>>
         {
             ProfilesViewModel.ReloadRequested.AsObservable(),

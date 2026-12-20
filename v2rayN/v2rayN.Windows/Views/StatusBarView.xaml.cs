@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using v2rayN.Manager;
 
 namespace v2rayN.Views;
@@ -45,8 +46,20 @@ public partial class StatusBarView
             this.OneWayBind(ViewModel, vm => vm.RunningInfoDisplay, v => v.txtRunningInfoDisplay.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.SpeedProxyDisplay, v => v.txtSpeedProxyDisplay.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.SpeedDirectDisplay, v => v.txtSpeedDirectDisplay.Text).DisposeWith(disposables);
-            // SaeidN: power button (colour follows IsCoreRunning in XAML)
+            // SaeidN: power button. S11: drive the circle colour from
+            // code-behind — the XAML DataTrigger bound against the view's
+            // DataContext (never set to the view model here), so the
+            // button stayed grey while the core was running.
             this.BindCommand(ViewModel, vm => vm.PowerToggleCmd, v => v.btnPower).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.IsCoreRunning)
+                .Subscribe(running =>
+                {
+                    var brush = new SolidColorBrush(
+                        (Color)ColorConverter.ConvertFromString(running ? "#16A34A" : "#737373"));
+                    btnPower.Background = brush;
+                    txtPower.Foreground = brush;
+                })
+                .DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.PowerButtonText, v => v.txtPower.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.PowerToolTipText, v => v.btnPower.ToolTip).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableTun, v => v.togEnableTun.IsChecked).DisposeWith(disposables);
