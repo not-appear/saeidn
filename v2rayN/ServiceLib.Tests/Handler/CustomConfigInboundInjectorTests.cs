@@ -604,5 +604,52 @@ public class CustomConfigInboundInjectorTests
         await gateway.Any(t => t.Contains(':')).Should().BeTrue();
         await settings["MTU"]!.GetValue<int>().Should().BeEqualTo(1280);
         await settings.ContainsKey("autoSystemWfpBlockLeak").Should().BeTrue();
+        // S13: WFP leak block without TUN dns made Xray refuse to start.
+        var dns = ((JsonArray)settings["dns"]!).Select(t => t!.GetValue<string>()).ToList();
+        await dns.Count.Should().BeGreaterThan(0);
+    }
+
+    // SaeidN S13 regression: his exact shape — Custom Hysteria2, TUN on,
+    // Per-App off, Iran preset off — failed to start on S12 with
+    // "autoSystemWfpBlockLeak ... needs dns to be set".
+    [Test]
+    public async Task TunMode_CustomHysteria2_WfpBlockHasTunDns()
+    {
+        const string config = """
+            { "inbounds": [{ "tag": "socks", "port": 10808, "protocol": "socks" }],
+              "outbounds": [
+                { "tag": "proxy", "protocol": "hysteria",
+                  "settings": { "address": "example.com", "port": 8443, "version": 2 } },
+                { "tag": "direct", "protocol": "freedom" } ],
+              "routing": { "rules": [{ "type": "field", "network": "tcp,udp", "outboundTag": "proxy" }] } }
+            """;
+
+        var result = CustomConfigInboundInjector.Inject(config, 10808, true, 1500, null);
+        var tun = ((JsonArray)Parse(result)["inbounds"]!).OfType<JsonObject>()
+            .First(t => t["protocol"]!.GetValue<string>() == "tun");
+        var settings = (JsonObject)tun["settings"]!;
+
+        await settings.ContainsKey("autoSystemWfpBlockLeak").Should().BeTrue();
+        var dns = ((JsonArray)settings["dns"]!).Select(t => t!.GetValue<string>()).ToList();
+        await dns.Count.Should().BeGreaterThan(0);
+        var routes = ((JsonArray)settings["autoSystemRoutingTable"]!)
+            .Select(t => t!.GetValue<string>()).ToList();
+        await routes.Should().Contain("0.0.0.0/0");
+        await routes.Should().Contain("::/0");
+    }
+
+    // S13: Iran preset inside Custom config carries private CIDRs direct.
+    [Test]
+    public async Task IranPreset_Custom_PrivateCidrsDirectBeforeCatchAll()
+    {
+        var result = CustomConfigInboundInjector.Inject(
+            CustomConfig, 10808, true, 1500, null, iranPreset: true);
+        var rules = RulesOf(Parse(result));
+        var privateRule = rules.FirstOrDefault(t => t["ip"] is JsonArray ips
+            && ips.Any(i => i!.GetValue<string>() == "192.168.0.0/16"));
+        await (privateRule != null).Should().BeTrue();
+        await privateRule!["outboundTag"]!.GetValue<string>().Should().BeEqualTo("direct");
+        var catchAll = rules.FindIndex(t => t["network"]?.GetValue<string>() == "tcp,udp");
+        await (rules.IndexOf(privateRule) < catchAll).Should().BeTrue();
     }
 }
