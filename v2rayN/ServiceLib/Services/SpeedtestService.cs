@@ -123,7 +123,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
     private async Task RunAsync(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var lstSelected = await GetClearItem(actionType, selecteds, ct);
+        var lstSelected = await GetClearItem(actionType, selecteds);
         var completedIds = new ConcurrentDictionary<string, byte>();
         // PattN: what needs an Aether core leaves the batch, and is tested one at a time after the rest (design 2.12.1)
         List<ServerTestItem> lstAether = [];
@@ -215,8 +215,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         return result;
     }
 
-    private async Task<List<ServerTestItem>> GetClearItem(ESpeedActionType actionType, List<ProfileItem> selecteds,
-        CancellationToken ct = default)
+    private async Task<List<ServerTestItem>> GetClearItem(ESpeedActionType actionType, List<ProfileItem> selecteds)
     {
         var ids = selecteds.Where(it => !it.IndexId.IsNullOrEmpty())
             .Select(it => it.IndexId)
@@ -243,11 +242,17 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         }
 
         // SaeidN S19: Stop during the setup phase must not start the run.
-        ct.ThrowIfCancellationRequested();
+        if (_stopped)
+        {
+            throw new OperationCanceledException();
+        }
 
         //clear test result
         await SetTestResultAsync(lstSelected, actionType, ResUI.Speedtesting).ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
+        if (_stopped)
+        {
+            throw new OperationCanceledException();
+        }
 
         if (lstSelected.Count > 1 && (actionType == ESpeedActionType.Speedtest || actionType == ESpeedActionType.Mixedtest))
         {
