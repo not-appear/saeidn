@@ -25,4 +25,8 @@ public class RoutingItem
 
     public int Sort { get; set; }
     public bool IsActive { get; set; }
+
+    /// <summary>S15: clear label for dropdowns; Remarks stays as stored.</summary>
+    [Ignore]
+    public string DisplayRemarks => Services.Smart.SmartLogic.RoutingDisplayName(Remarks);
 }
