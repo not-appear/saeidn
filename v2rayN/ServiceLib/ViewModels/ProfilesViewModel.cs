@@ -21,6 +21,14 @@ public partial class ProfilesViewModel : MyReactiveObject
     private string _serverFilter = string.Empty;
     private readonly Dictionary<string, bool> _dicHeaderSort = new();
     private SpeedtestService? _speedtestService;
+    // SaeidN S13: stop must be authoritative. Each run gets a generation;
+    // pressing Stop invalidates it, so queued/in-flight results from the
+    // cancelled run are dropped instead of streaming into the grid after
+    // the button disappeared (his S12 report). IsSpeedTesting is a count
+    // of active runs, so an earlier run finishing cannot hide the Stop
+    // button while a later run is still going.
+    private int _speedTestGeneration;
+    private int _activeSpeedTests;
     private string? _pendingSelectIndexId;
 
     // SaeidN: IndexId -> row, rebuilt on each refresh, so speed-test and
@@ -1114,8 +1122,13 @@ public partial class ProfilesViewModel : MyReactiveObject
             return;
         }
 
-        _speedtestService ??= new SpeedtestService(_config, async (SpeedTestResult result) =>
+        var generation = Interlocked.Increment(ref _speedTestGeneration);
+        _speedtestService = new SpeedtestService(_config, async (SpeedTestResult result) =>
         {
+            if (generation != Volatile.Read(ref _speedTestGeneration))
+            {
+                return; // stopped or superseded run: drop late results
+            }
             // SaeidN S9: stream results into the grid in small batches.
             // Scheduling one UI job per finished row over a 2,460-row
             // group floods the dispatcher; rows still fill in live, just
@@ -1135,13 +1148,28 @@ public partial class ProfilesViewModel : MyReactiveObject
         });
         // SaeidN S12: surface the run so a Stop button can show; partial
         // results already streamed into the grid are kept on cancel.
+        Interlocked.Increment(ref _activeSpeedTests);
         IsSpeedTesting = true;
         _ = _speedtestService.RunLoop(actionType, lstSelected)
-            .ContinueWith(_ => RxSchedulers.MainThreadScheduler.Schedule(() => IsSpeedTesting = false));
+            .ContinueWith(_ => RxSchedulers.MainThreadScheduler.Schedule(() =>
+            {
+                if (Interlocked.Decrement(ref _activeSpeedTests) <= 0)
+                {
+                    _activeSpeedTests = 0;
+                    IsSpeedTesting = false;
+                }
+            }));
     }
 
     public void ServerSpeedtestStop()
     {
+        // Invalidate the running generation first: no further row updates,
+        // then cancel the loop and kill in-flight test cores. The Stop
+        // button stays visible until the run actually ends.
+        Interlocked.Increment(ref _speedTestGeneration);
+        while (_speedTestQueue.TryDequeue(out _))
+        {
+        }
         _speedtestService?.ExitLoop();
     }
 

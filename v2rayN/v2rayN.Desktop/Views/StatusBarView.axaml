@@ -21,6 +21,55 @@
         <Style Selector="Border.power.busy">
             <Setter Property="Opacity" Value="0.85" />
         </Style>
+        <!-- SaeidN: pill toggles for the bottom bar options, outlined in
+             the primary colour like the WPF bar when off, green filled
+             when on; plain bar buttons get the same pill outline so the
+             whole bar is uniform. -->
+        <Style Selector="ToggleButton.pillToggle">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="15" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="ToggleButton.pillToggle:pointerover">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimary}" />
+        </Style>
+        <Style Selector="ToggleButton.pillToggle:checked">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#16A34A" />
+        </Style>
+        <Style Selector="ToggleButton.pillToggle:checked:pointerover">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#16A34A" />
+        </Style>
+        <Style Selector="ToggleButton.pillToggle:checked:pressed">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#16A34A" />
+        </Style>
+        <Style Selector="Button.pill">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="15" />
+        </Style>
+        <Style Selector="Button.pill:pointerover">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimary}" />
+        </Style>
+        <Style Selector="Button.pill:pressed">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimary}" />
+        </Style>
     </UserControl.Styles>
     <Grid>
         <!-- SaeidN S12: bottom bar redesign, grouped like the WPF bar:
@@ -32,7 +81,7 @@
             </StackPanel>
 
             <Border Margin="6,6,3,6" Padding="8,0" VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                     <Border x:Name="powerCircle" Width="38" Height="38" VerticalAlignment="Center"
@@ -50,49 +99,47 @@
                     <TextBlock x:Name="txtPower" Margin="6,0,10,0" VerticalAlignment="Center"
                                FontWeight="SemiBold" Text="{Binding PowerButtonText}" />
                     <StackPanel x:Name="spEnableTun" VerticalAlignment="Center" Orientation="Horizontal">
-                        <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.TbEnableTunAs}" />
-                        <ToggleSwitch x:Name="togEnableTun" Margin="4,0,10,0" VerticalAlignment="Center"
-                                      Theme="{DynamicResource SimpleToggleSwitch}" />
+                        <ToggleButton x:Name="togEnableTun" Height="30" Margin="0,0,6,0" Padding="10,0"
+                                      VerticalAlignment="Center" Classes="pillToggle"
+                                      Content="{x:Static resx:ResUI.TbEnableTunAs}" />
                     </StackPanel>
                     <StackPanel x:Name="spEnablePerApp" VerticalAlignment="Center" Orientation="Horizontal">
-                        <TextBlock VerticalAlignment="Center" Text="Per-App" />
-                        <ToggleSwitch x:Name="togEnablePerApp" Margin="4,0,6,0" VerticalAlignment="Center"
-                                      Theme="{DynamicResource SimpleToggleSwitch}" />
+                        <ToggleButton x:Name="togEnablePerApp" Height="30" Margin="0,0,6,0" Padding="10,0"
+                                      VerticalAlignment="Center" Classes="pillToggle" Content="Per-App" />
                         <Button x:Name="btnPerAppApps" Height="30" Padding="10,0" VerticalAlignment="Center"
-                                ToolTip.Tip="Choose which apps bypass the proxy" />
+                                Classes="pill" ToolTip.Tip="Choose which apps bypass the proxy" />
                     </StackPanel>
                 </StackPanel>
             </Border>
 
             <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                     <Button x:Name="btnDiagnostics" Height="30" Margin="0,0,6,0" Padding="10,0"
-                            VerticalAlignment="Center" Content="{x:Static resx:ResUI.TbDiagnostics}"
+                            VerticalAlignment="Center" Classes="pill" Content="{x:Static resx:ResUI.TbDiagnostics}"
                             ToolTip.Tip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
                     <Button x:Name="btnSmartSelect" Height="30" Padding="10,0" VerticalAlignment="Center"
-                            Content="{x:Static resx:ResUI.TbSmartSelect}"
+                            Classes="pill" Content="{x:Static resx:ResUI.TbSmartSelect}"
                             ToolTip.Tip="{x:Static resx:ResUI.TbSmartSelectHint}" />
                 </StackPanel>
             </Border>
 
             <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                    <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.TbSmartAuto}" />
-                    <ToggleSwitch x:Name="togSmartAuto" Margin="4,0,10,0" VerticalAlignment="Center"
-                                  Theme="{DynamicResource SimpleToggleSwitch}" />
-                    <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.TbIranPreset}" />
-                    <ToggleSwitch x:Name="togIranPreset" Margin="4,0,0,0" VerticalAlignment="Center"
-                                  Theme="{DynamicResource SimpleToggleSwitch}"
+                    <ToggleButton x:Name="togSmartAuto" Height="30" Margin="0,0,6,0" Padding="10,0"
+                                  VerticalAlignment="Center" Classes="pillToggle"
+                                  Content="{x:Static resx:ResUI.TbSmartAuto}" />
+                    <ToggleButton x:Name="togIranPreset" Height="30" Padding="10,0" VerticalAlignment="Center"
+                                  Classes="pillToggle" Content="{x:Static resx:ResUI.TbIranPreset}"
                                   ToolTip.Tip="{x:Static resx:ResUI.TbIranPresetHint}" />
                 </StackPanel>
             </Border>
 
             <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                     <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
@@ -112,10 +159,15 @@
                 </StackPanel>
             </Border>
 
-            <StackPanel Margin="8,0" VerticalAlignment="Center">
-                <TextBlock x:Name="txtRunningServerDisplay" />
-                <TextBlock x:Name="txtRunningInfoDisplay" />
-            </StackPanel>
+            <!-- status: active config, framed like the other sections -->
+            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
+                    CornerRadius="10">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="txtRunningServerDisplay" />
+                    <TextBlock x:Name="txtRunningInfoDisplay" />
+                </StackPanel>
+            </Border>
         </DockPanel>
     </Grid>
 </UserControl>

@@ -14,6 +14,55 @@
     x:TypeArguments="vms:StatusBarViewModel"
     Style="{StaticResource ViewGlobal}"
     mc:Ignorable="d">
+    <UserControl.Resources>
+        <!-- SaeidN: pill toggle for the bottom bar options. Outlined like
+             MaterialDesignOutlinedButton (Smart select) when off, green
+             filled when on. Standalone style with its own template:
+             ToggleButton is not a Button subclass, so it cannot be
+             BasedOn MaterialDesignOutlinedButton. -->
+        <Style x:Key="StatusBarPillToggle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="15">
+                            <ContentPresenter
+                                Margin="{TemplateBinding Padding}"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="#16A34A" />
+                    <Setter Property="BorderBrush" Value="#16A34A" />
+                    <Setter Property="Foreground" Value="White" />
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Opacity" Value="0.85" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <!-- SaeidN S12: bottom bar redesign. One coherent row of grouped
              sections (connection / tools / options / status), uniform
@@ -41,7 +90,7 @@
                     Margin="6,6,3,6"
                     Padding="8,0"
                     VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
                     CornerRadius="10"
                     DockPanel.Dock="Left">
@@ -95,34 +144,35 @@
                             x:Name="spEnableTun"
                             VerticalAlignment="Center"
                             Orientation="Horizontal">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Style="{StaticResource StatusbarItem}"
-                                Text="{x:Static resx:ResUI.TbEnableTunAs}" />
                             <ToggleButton
                                 x:Name="togEnableTun"
-                                Margin="4,0,10,0"
+                                Height="30"
+                                Margin="0,0,6,0"
+                                Padding="10,0"
                                 VerticalAlignment="Center"
-                                AutomationProperties.Name="{x:Static resx:ResUI.TbEnableTunAs}" />
+                                AutomationProperties.Name="{x:Static resx:ResUI.TbEnableTunAs}"
+                                Content="{x:Static resx:ResUI.TbEnableTunAs}"
+                                Style="{StaticResource StatusBarPillToggle}" />
                         </StackPanel>
                         <StackPanel
                             x:Name="spEnablePerApp"
                             VerticalAlignment="Center"
                             Orientation="Horizontal">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Style="{StaticResource StatusbarItem}"
-                                Text="Per-App" />
                             <ToggleButton
                                 x:Name="togEnablePerApp"
-                                Margin="4,0,6,0"
+                                Height="30"
+                                Margin="0,0,6,0"
+                                Padding="10,0"
                                 VerticalAlignment="Center"
-                                AutomationProperties.Name="Per-App" />
+                                AutomationProperties.Name="Per-App"
+                                Content="Per-App"
+                                Style="{StaticResource StatusBarPillToggle}" />
                             <Button
                                 x:Name="btnPerAppApps"
                                 Height="30"
                                 Padding="10,0"
                                 VerticalAlignment="Center"
+                                materialDesign:ButtonAssist.CornerRadius="15"
                                 AutomationProperties.Name="Per-App apps"
                                 Style="{StaticResource MaterialDesignOutlinedButton}"
                                 ToolTip="Choose which apps bypass the proxy" />
@@ -135,7 +185,7 @@
                     Margin="3,6"
                     Padding="8,0"
                     VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
                     CornerRadius="10"
                     DockPanel.Dock="Left">
@@ -146,6 +196,7 @@
                             Margin="0,0,6,0"
                             Padding="10,0"
                             VerticalAlignment="Center"
+                            materialDesign:ButtonAssist.CornerRadius="15"
                             AutomationProperties.Name="{x:Static resx:ResUI.TbDiagnostics}"
                             Content="{x:Static resx:ResUI.TbDiagnostics}"
                             Style="{StaticResource MaterialDesignOutlinedButton}"
@@ -155,6 +206,7 @@
                             Height="30"
                             Padding="10,0"
                             VerticalAlignment="Center"
+                            materialDesign:ButtonAssist.CornerRadius="15"
                             AutomationProperties.Name="{x:Static resx:ResUI.TbSmartSelect}"
                             Content="{x:Static resx:ResUI.TbSmartSelect}"
                             Style="{StaticResource MaterialDesignOutlinedButton}"
@@ -167,29 +219,28 @@
                     Margin="3,6"
                     Padding="8,0"
                     VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
                     CornerRadius="10"
                     DockPanel.Dock="Left">
                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            Style="{StaticResource StatusbarItem}"
-                            Text="{x:Static resx:ResUI.TbSmartAuto}" />
                         <ToggleButton
                             x:Name="togSmartAuto"
-                            Margin="4,0,10,0"
+                            Height="30"
+                            Margin="0,0,6,0"
+                            Padding="10,0"
                             VerticalAlignment="Center"
-                            AutomationProperties.Name="{x:Static resx:ResUI.TbSmartAuto}" />
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            Style="{StaticResource StatusbarItem}"
-                            Text="{x:Static resx:ResUI.TbIranPreset}" />
+                            AutomationProperties.Name="{x:Static resx:ResUI.TbSmartAuto}"
+                            Content="{x:Static resx:ResUI.TbSmartAuto}"
+                            Style="{StaticResource StatusBarPillToggle}" />
                         <ToggleButton
                             x:Name="togIranPreset"
-                            Margin="4,0,0,0"
+                            Height="30"
+                            Padding="10,0"
                             VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Static resx:ResUI.TbIranPreset}"
+                            Content="{x:Static resx:ResUI.TbIranPreset}"
+                            Style="{StaticResource StatusBarPillToggle}"
                             ToolTip="{x:Static resx:ResUI.TbIranPresetHint}" />
                     </StackPanel>
                 </Border>
@@ -199,7 +250,7 @@
                     Margin="3,6"
                     Padding="8,0"
                     VerticalAlignment="Center"
-                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
                     CornerRadius="10"
                     DockPanel.Dock="Left">
@@ -234,12 +285,19 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel
-                    Margin="8,0"
-                    VerticalAlignment="Center">
-                    <TextBlock x:Name="txtRunningServerDisplay" Style="{StaticResource StatusbarItem}" />
-                    <TextBlock x:Name="txtRunningInfoDisplay" Style="{StaticResource StatusbarItem}" />
-                </StackPanel>
+                <!-- status: active config, framed like the other sections -->
+                <Border
+                    Margin="3,6"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="txtRunningServerDisplay" Style="{StaticResource StatusbarItem}" />
+                        <TextBlock x:Name="txtRunningInfoDisplay" Style="{StaticResource StatusbarItem}" />
+                    </StackPanel>
+                </Border>
             </DockPanel>
         </materialDesign:ColorZone>
 
