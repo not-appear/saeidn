@@ -87,9 +87,13 @@ public static class CoreConfigHandler
                     AppManager.Instance.GetLocalPort(EInboundProtocol.socks),
                     context.IsTunEnabled,
                     config.TunModeItem.Mtu,
-                    config.PerAppItem is { Enabled: true } ? config.PerAppItem.Apps : null,
+                    // SaeidN S17: the list always goes in (the balancer
+                    // rule is emitted on or off; the override decides),
+                    // with the enabled flag for the unsafe-shape fallback
+                    config.PerAppItem?.Apps,
                     // SaeidN S11: Iran preset applies to Custom configs too
-                    iranPreset: config.SmartItem?.IranPresetEnabled == true);
+                    iranPreset: config.SmartItem?.IranPresetEnabled == true,
+                    perAppEnabled: config.PerAppItem?.Enabled == true);
                 if (migrated != customContent)
                 {
                     await File.WriteAllTextAsync(fileName, migrated);
