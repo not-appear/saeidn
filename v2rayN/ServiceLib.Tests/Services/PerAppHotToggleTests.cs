@@ -117,6 +117,11 @@ public class PerAppHotToggleTests
         await ((JsonArray)balancer["selector"]!).Select(t => t!.GetValue<string>())
             .SequenceEqual([Global.ProxyTag]).Should().BeTrue();
         await balancer["fallbackTag"]!.GetValue<string>().Should().BeEqualTo(Global.ProxyTag);
+        // S18 regression: random + fallbackTag requires a
+        // burstObservatory in Xray 26.x or the core will not start.
+        var burst = (JsonObject)root["burstObservatory"]!;
+        await ((JsonArray)burst["subjectSelector"]!).Select(t => t!.GetValue<string>())
+            .Contains(Global.ProxyTag).Should().BeTrue();
 
         var rules = Rules(root);
         var perApp = rules.Single(t =>
@@ -182,6 +187,14 @@ public class PerAppHotToggleTests
             .StartsWith("127.0.0.1:").Should().BeTrue();
         await Rules(root).Any(t =>
             t["balancerTag"]?.GetValue<string>() == Global.PerAppBalancerTag).Should().BeTrue();
+
+        // S18 regression: the Custom balancer must be paired with a
+        // burstObservatory covering the fallback outbound.
+        var burst = (JsonObject)root["burstObservatory"]!;
+        await ((JsonArray)burst["subjectSelector"]!).Select(t => t!.GetValue<string>())
+            .Contains("my-proxy").Should().BeTrue();
+        await ((JsonObject)burst["pingConfig"]!)["destination"]!.GetValue<string>()
+            .Should().NotBeNull();
 
         var endpoint = PerAppHotToggle.TryParseConfig(root.ToJsonString());
         await endpoint.Should().NotBeNull();
