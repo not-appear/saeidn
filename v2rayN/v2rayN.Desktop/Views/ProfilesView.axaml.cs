@@ -43,6 +43,8 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             // SaeidN: searchable group dropdown (ItemsSource in XAML) + recent chips.
             // SelectedSubGroup ignores the transient null while typing a search.
             this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
+            // SaeidN S20: selected sub's config count beside the box.
+            this.OneWayBind(ViewModel, vm => vm.SelectedSubCountText, v => v.txtSelectedSubCount.Text).DisposeWith(disposables);
             ViewModel.WhenAnyValue(x => x.SelectedSub)
                 .Subscribe(sub =>
                 {

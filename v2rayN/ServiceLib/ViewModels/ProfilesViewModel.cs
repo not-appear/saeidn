@@ -73,6 +73,13 @@ public partial class ProfilesViewModel : MyReactiveObject
     // SaeidN: the synthetic "All" group cannot be pinned.
     public bool CanPinSelectedSub => SelectedSub?.Id.IsNotEmpty() == true;
 
+    // SaeidN S20: config count beside the closed subscription box.
+    // Bound from code-behind (OneWayBind): the views' DataContext is
+    // never set, so the S19 XAML {Binding SelectedSub.ServerCount}
+    // silently rendered nothing. Raised on selection change and after
+    // every in-place count refresh (sub add/update).
+    public string SelectedSubCountText => SelectedSub == null ? string.Empty : $"({SelectedSub.ServerCount})";
+
     // SaeidN: binding target for the searchable group dropdown. Typing in the
     // dropdown (or filtering its list) can transiently null the control's
     // selection; that must not clear the real selected group.
@@ -181,6 +188,7 @@ public partial class ProfilesViewModel : MyReactiveObject
             {
                 this.RaisePropertyChanged(nameof(SelectedSubGroup));
                 this.RaisePropertyChanged(nameof(CanPinSelectedSub));
+                this.RaisePropertyChanged(nameof(SelectedSubCountText));
                 RefreshPinnedActive();
             });
         this.WhenAnyValue(x => x.SelectedSub)
@@ -630,6 +638,8 @@ public partial class ProfilesViewModel : MyReactiveObject
             .SubscribeOn(RxSchedulers.MainThreadScheduler)
             .ToTask()
             .ConfigureAwait(false);
+        // S20: the selected sub's count beside the box follows the refresh.
+        this.RaisePropertyChanged(nameof(SelectedSubCountText));
     }
 
     public async Task RefreshSubscriptions()
@@ -649,6 +659,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         // SaeidN: keep the group the user is looking at across a refresh;
         // only fall back to the saved group, then "All", when it is gone.
         SelectedSub = ResolveSelectedSub(subItems, SelectedSub?.Id, _config.SubIndexId);
+        this.RaisePropertyChanged(nameof(SelectedSubCountText));
     }
 
     public static SubItem? ResolveSelectedSub(List<SubItem> subItems, string? currentId, string? savedId)
