@@ -43,6 +43,11 @@ public partial class ProfilesView
             GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.PinnedSubItems, v => v.lstPinnedGroup.ItemsSource).DisposeWith(disposables);
+            // SaeidN S12: Stop test button, visible only while testing
+            this.BindCommand(ViewModel, vm => vm.StopSpeedtestCmd, v => v.btnStopSpeedtest).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.IsSpeedTesting)
+                .Subscribe(testing => btnStopSpeedtest.Visibility = testing ? Visibility.Visible : Visibility.Collapsed)
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.ServerFilter, v => v.txtServerFilter.Text).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.AddSubCmd, v => v.btnAddSub).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.EditSubCmd, v => v.btnEditSub).DisposeWith(disposables);
@@ -332,6 +337,15 @@ public partial class ProfilesView
                     ViewModel?.ServerSpeedtestStop();
                     break;
             }
+        }
+    }
+
+    // SaeidN S12: pinned chip click switches group (same path as dropdown).
+    private void PinnedChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SubItem sub })
+        {
+            ViewModel?.SelectSubCmd.Execute(sub).Subscribe();
         }
     }
 

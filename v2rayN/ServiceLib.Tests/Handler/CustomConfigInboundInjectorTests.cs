@@ -575,4 +575,34 @@ public class CustomConfigInboundInjectorTests
         await servers.Count(t => t is JsonObject server
             && server["address"]?.GetValue<string>() == "178.22.122.100").Should().BeEqualTo(1);
     }
+
+    // SaeidN S12: injected TUN must route IPv6 too and cap jumbo MTU,
+    // else AAAA sites bypass/half-open while IPv4 sites work.
+    [Test]
+    public async Task TunMode_RoutesIPv6CapsMtuAndBlocksLeaks()
+    {
+        const string config = """
+            { "inbounds": [
+                { "tag": "socks", "port": 10808, "protocol": "mixed" },
+                { "tag": "tun", "protocol": "tun",
+                  "settings": { "name": "xray0", "MTU": 9000,
+                                "gateway": ["172.18.0.1/30"],
+                                "autoSystemRoutingTable": ["0.0.0.0/0"] } } ],
+              "outbounds": [{ "tag": "proxy", "protocol": "freedom" }] }
+            """;
+
+        var result = CustomConfigInboundInjector.Inject(config, 10808, true, 9000, null);
+        var tun = ((JsonArray)Parse(result)["inbounds"]!).OfType<JsonObject>()
+            .First(t => t["protocol"]!.GetValue<string>() == "tun");
+        var settings = (JsonObject)tun["settings"]!;
+
+        var routes = ((JsonArray)settings["autoSystemRoutingTable"]!)
+            .Select(t => t!.GetValue<string>()).ToList();
+        await routes.Should().Contain("::/0");
+        var gateway = ((JsonArray)settings["gateway"]!)
+            .Select(t => t!.GetValue<string>()).ToList();
+        await gateway.Any(t => t.Contains(':')).Should().BeTrue();
+        await settings["MTU"]!.GetValue<int>().Should().BeEqualTo(1280);
+        await settings.ContainsKey("autoSystemWfpBlockLeak").Should().BeTrue();
+    }
 }
