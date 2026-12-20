@@ -20,15 +20,20 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     private string _serverFilter = string.Empty;
     private readonly Dictionary<string, bool> _dicHeaderSort = new();
-    private SpeedtestService? _speedtestService;
+    // SaeidN S19: every grid test run still going. Starting a second
+    // test used to overwrite the single service reference, so Stop only
+    // cancelled the newest run and the earlier one kept its cores (and
+    // the Stop button) alive -- "Stop doesn't stop".
+    private readonly ConcurrentDictionary<SpeedtestService, byte> _activeSpeedtestServices = new();
     // SaeidN S13: stop must be authoritative. Each run gets a generation;
     // pressing Stop invalidates it, so queued/in-flight results from the
     // cancelled run are dropped instead of streaming into the grid after
-    // the button disappeared (his S12 report). IsSpeedTesting is a count
-    // of active runs, so an earlier run finishing cannot hide the Stop
-    // button while a later run is still going.
+    // the button disappeared (his S12 report). S19: a new run stops the
+    // previous one first, Stop cancels every active run and hides the
+    // button at once; a run that ends late only clears IsSpeedTesting
+    // when its generation is still the current one, so it cannot hide
+    // the button of a run started after it.
     private int _speedTestGeneration;
-    private int _activeSpeedTests;
     private string? _pendingSelectIndexId;
 
     // SaeidN: IndexId -> row, rebuilt on each refresh, so speed-test and
@@ -555,6 +560,13 @@ public partial class ProfilesViewModel : MyReactiveObject
             Logging.SaveLog($"ProfilesViewModel RefreshServersBiz supersededAfterSwap gen={generation}");
             return;
         }
+        // SaeidN S19: keep the group counts current in place. A newly
+        // added subscription is created with count 0 and its update only
+        // refreshed the profile grid, so the dropdown kept showing 0
+        // until restart. Refreshing here covers sub add/update, import,
+        // delete and move-to-group, which all end in a server refresh.
+        await RefreshServerCountsAsync();
+
         // SaeidN: one timing line per group switch, so a hang screenshot's
         // log shows exactly which stage (load / UI swap / render) ate the
         // time — or that selection never reached here at all.
@@ -598,6 +610,26 @@ public partial class ProfilesViewModel : MyReactiveObject
             .ToTask()
             .ConfigureAwait(false);
         await ScrollToSelectedInteraction.HandleSafe(RxVoid.Default);
+    }
+
+    // SaeidN S19: refill ServerCount on the existing group items (the
+    // pinned chips share the same objects) without replacing the
+    // collection or touching the selection.
+    public async Task RefreshServerCountsAsync()
+    {
+        var items = SubItems.ToList();
+        if (items.Count == 0)
+        {
+            return;
+        }
+        await Signal.FromAsync(async () =>
+            {
+                await ConfigDbQuery.FillServerCounts(items);
+                return RxVoid.Default;
+            })
+            .SubscribeOn(RxSchedulers.MainThreadScheduler)
+            .ToTask()
+            .ConfigureAwait(false);
     }
 
     public async Task RefreshSubscriptions()
@@ -1122,8 +1154,12 @@ public partial class ProfilesViewModel : MyReactiveObject
             return;
         }
 
+        // SaeidN S19: one grid test at a time; a new run stops the old
+        // instead of stacking cores Stop could no longer reach.
+        ServerSpeedtestStop();
+
         var generation = Interlocked.Increment(ref _speedTestGeneration);
-        _speedtestService = new SpeedtestService(_config, async (SpeedTestResult result) =>
+        var speedtestService = new SpeedtestService(_config, async (SpeedTestResult result) =>
         {
             if (generation != Volatile.Read(ref _speedTestGeneration))
             {
@@ -1148,29 +1184,38 @@ public partial class ProfilesViewModel : MyReactiveObject
         });
         // SaeidN S12: surface the run so a Stop button can show; partial
         // results already streamed into the grid are kept on cancel.
-        Interlocked.Increment(ref _activeSpeedTests);
+        _activeSpeedtestServices.TryAdd(speedtestService, 0);
         IsSpeedTesting = true;
-        _ = _speedtestService.RunLoop(actionType, lstSelected)
-            .ContinueWith(_ => RxSchedulers.MainThreadScheduler.Schedule(() =>
+        _ = speedtestService.RunLoop(actionType, lstSelected)
+            .ContinueWith(_ =>
             {
-                if (Interlocked.Decrement(ref _activeSpeedTests) <= 0)
+                _activeSpeedtestServices.TryRemove(speedtestService, out var _);
+                RxSchedulers.MainThreadScheduler.Schedule(() =>
                 {
-                    _activeSpeedTests = 0;
-                    IsSpeedTesting = false;
-                }
-            }));
+                    if (generation == Volatile.Read(ref _speedTestGeneration))
+                    {
+                        IsSpeedTesting = false;
+                    }
+                });
+            });
     }
 
     public void ServerSpeedtestStop()
     {
         // Invalidate the running generation first: no further row updates,
-        // then cancel the loop and kill in-flight test cores. The Stop
-        // button stays visible until the run actually ends.
+        // then cancel every active run and kill its in-flight test cores.
+        // S19: the button hides at once (partial results are kept); the
+        // cancelled loops unwind in the background and their late
+        // completion cannot hide a newer run's button.
         Interlocked.Increment(ref _speedTestGeneration);
         while (_speedTestQueue.TryDequeue(out _))
         {
         }
-        _speedtestService?.ExitLoop();
+        foreach (var service in _activeSpeedtestServices.Keys)
+        {
+            service.ExitLoop();
+        }
+        IsSpeedTesting = false;
     }
 
     private readonly ConcurrentQueue<SpeedTestResult> _speedTestQueue = new();
