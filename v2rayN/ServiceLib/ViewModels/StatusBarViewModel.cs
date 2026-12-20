@@ -577,14 +577,17 @@ public partial class StatusBarViewModel : MyReactiveObject
         PerAppAppsText = $"Apps ({_config.PerAppItem?.Apps?.Count ?? 0})";
     }
 
-    // SaeidN: pick the bypassed apps; reload the core only when Per-App is on
+    // SaeidN: pick the bypassed apps. S17: the process list lives in the
+    // generated rules, so a list change reloads whenever TUN is on (the
+    // hot toggle only flips the balancer override); with TUN off the
+    // saved list applies at the next TUN-on reload.
     private async Task OpenPerAppPickerAsync()
     {
         var picker = new PerAppPickerViewModel();
         if (await AppManager.Instance.WindowDialog.ShowDialogAsync(picker) == true)
         {
             RefreshPerAppAppsText();
-            if (_config.PerAppItem?.Enabled == true)
+            if (_config.TunModeItem.EnableTun)
             {
                 ReloadRequested.Publish();
             }
@@ -666,7 +669,11 @@ public partial class StatusBarViewModel : MyReactiveObject
         await AppManager.Instance.WindowDialog.ShowDialogAsync(new DiagnosticsViewModel());
     }
 
-    // SaeidN: save the per-app bypass switch and restart the core so the rules apply
+    // SaeidN S17: save the per-app bypass switch and apply it without a
+    // disconnect when the running Xray config carries the Per-App
+    // balancer+API (flip the override); sing-box/mihomo/Concord/v2fly
+    // and stale configs reload as before, and with TUN off or an empty
+    // list nothing needs applying until TUN comes on.
     private async Task DoEnablePerApp()
     {
         _config.PerAppItem ??= new();
@@ -677,7 +684,29 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         _config.PerAppItem.Enabled = EnablePerApp;
         await ConfigTextHandler.SaveConfig();
-        ReloadRequested.Publish();
+
+        var endpoint = PerAppHotToggle.TryReadRunningConfig();
+        var action = PerAppHotToggle.Decide(
+            CoreManager.Instance.IsCoreRunning,
+            _config.TunModeItem.EnableTun,
+            AppManager.Instance.RunningCoreType,
+            _config.PerAppItem.Apps,
+            endpoint);
+        switch (action)
+        {
+            case PerAppHotToggle.ToggleAction.Hot when endpoint != null:
+                if (!await PerAppHotToggle.ApplyAsync(EnablePerApp, endpoint))
+                {
+                    Logging.SaveLog("PerAppHotToggle: hot toggle failed, falling back to reload");
+                    ReloadRequested.Publish();
+                }
+                break;
+            case PerAppHotToggle.ToggleAction.Reload:
+                ReloadRequested.Publish();
+                break;
+            case PerAppHotToggle.ToggleAction.None:
+                break;
+        }
     }
 
     #region Power (SaeidN)

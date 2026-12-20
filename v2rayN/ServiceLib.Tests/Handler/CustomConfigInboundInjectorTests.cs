@@ -32,7 +32,7 @@ public class CustomConfigInboundInjectorTests
     }
 
     [Test]
-    public async Task TunMode_AddsTunInboundAndPerAppDirectRule()
+    public async Task TunMode_AddsTunInboundAndPerAppBalancerRule()
     {
         var result = CustomConfigInboundInjector.Inject(CustomConfig, 10808, true, 1500, ["firefox.exe"]);
         var root = Parse(result);
@@ -41,8 +41,9 @@ public class CustomConfigInboundInjectorTests
         await inbounds.OfType<JsonObject>().Any(t => t["protocol"]!.GetValue<string>() == "tun")
             .Should().BeTrue();
         var rules = (JsonArray)((JsonObject)root["routing"]!)["rules"]!;
+        // S17: balancer rule, not a direct rule (hot toggle).
         await rules.OfType<JsonObject>().Any(t =>
-            t["outboundTag"]!.GetValue<string>() == "direct"
+            t["balancerTag"]?.GetValue<string>() == Global.PerAppBalancerTag
             && t["process"] is JsonArray process
             && process.Any(p => p!.GetValue<string>() == "firefox.exe")).Should().BeTrue();
     }

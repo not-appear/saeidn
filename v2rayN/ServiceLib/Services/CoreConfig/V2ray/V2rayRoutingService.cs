@@ -29,12 +29,34 @@ public partial class CoreConfigV2rayService
                     });
                 }
                 // SaeidN: per-app bypass - listed apps go direct (their DNS still goes to the
-                // DNS outbound, like the manual Process rule Saeid tested on PattN)
-                var perAppApps = _config.PerAppItem is { Enabled: true }
-                    ? _config.PerAppItem.Apps?.Where(t => t.IsNotEmpty()).ToList() ?? []
-                    : [];
-                if (perAppApps.Count > 0)
+                // DNS outbound, like the manual Process rule Saeid tested on PattN).
+                // S17: on Xray the rule is always emitted when the list is
+                // non-empty, pointing at the perapp-balancer; the toggle
+                // flips its override (direct / removed) through the API
+                // instead of restarting the core. The balancer only ever
+                // picks proxy-side outbounds by itself (selector "proxy",
+                // mirroring the group balancer's strategy), so before the
+                // initial override lands the listed apps use the tunnel.
+                var perAppApps = _config.PerAppItem?.Apps?.Where(t => t.IsNotEmpty()).ToList() ?? [];
+                if (perAppApps.Count > 0 && context.RunCoreType == ECoreType.Xray
+                    && GenPerAppBalancer() is { } perAppBalancerTag)
                 {
+                    _coreConfig.routing.rules.Add(new()
+                    {
+                        port = "53",
+                        process = perAppApps,
+                        outboundTag = Global.DnsOutboundTag,
+                    });
+                    _coreConfig.routing.rules.Add(new()
+                    {
+                        process = perAppApps,
+                        balancerTag = perAppBalancerTag,
+                    });
+                }
+                else if (perAppApps.Count > 0 && _config.PerAppItem is { Enabled: true })
+                {
+                    // v2fly (no balancer override API): old direct rule,
+                    // only while enabled; toggling reloads.
                     _coreConfig.routing.rules.Add(new()
                     {
                         port = "53",
@@ -88,7 +110,10 @@ public partial class CoreConfigV2rayService
                     .ToList() ?? [];
                 if (balancerTagList.Count > 0)
                 {
-                    foreach (var rulesItem in _coreConfig.routing.rules.Where(r => balancerTagList.Contains(r.outboundTag + Global.BalancerTagSuffix)))
+                    // S17: never rewrite a user rule onto the Per-App balancer
+                    foreach (var rulesItem in _coreConfig.routing.rules.Where(r =>
+                                 r.outboundTag + Global.BalancerTagSuffix != Global.PerAppBalancerTag
+                                 && balancerTagList.Contains(r.outboundTag + Global.BalancerTagSuffix)))
                     {
                         rulesItem.balancerTag = rulesItem.outboundTag + Global.BalancerTagSuffix;
                         rulesItem.outboundTag = null;
@@ -100,6 +125,51 @@ public partial class CoreConfigV2rayService
         {
             Logging.SaveLog(_tag, ex);
         }
+    }
+
+    // SaeidN S17: the Per-App balancer + RoutingService API. Returns the
+    // balancer tag, or null when there is no proxy/direct outbound to
+    // flip between (the caller then keeps the old direct rule).
+    private string? GenPerAppBalancer()
+    {
+        var outboundTags = _coreConfig.outbounds.Select(t => t.tag).ToList();
+        var proxyTag = outboundTags.FirstOrDefault(t => t == Global.ProxyTag)
+            ?? outboundTags.FirstOrDefault(t => t.StartsWith(Global.ProxyTag, StringComparison.Ordinal));
+        if (proxyTag == null || !outboundTags.Contains(Global.DirectTag))
+        {
+            return null;
+        }
+        _coreConfig.routing.balancers ??= [];
+        if (_coreConfig.routing.balancers.All(t => t.tag != Global.PerAppBalancerTag))
+        {
+            // Mirror the group balancer's strategy when there is one, so
+            // the listed apps follow the same node choice as everything
+            // else while Per-App is off; a single proxy needs no strategy
+            // beyond picking it.
+            var groupStrategy = _coreConfig.routing.balancers
+                .FirstOrDefault(t => t.tag == Global.ProxyTag + Global.BalancerTagSuffix)?.strategy;
+            _coreConfig.routing.balancers.Add(new BalancersItem4Ray
+            {
+                tag = Global.PerAppBalancerTag,
+                selector = [Global.ProxyTag],
+                strategy = groupStrategy != null
+                    ? JsonUtils.Deserialize<BalancersStrategy4Ray>(JsonUtils.Serialize(groupStrategy))
+                    : new BalancersStrategy4Ray { type = "random" },
+                fallbackTag = proxyTag,
+            });
+        }
+        var localPort = _config.Inbound?.FirstOrDefault(t => t.Protocol == nameof(EInboundProtocol.socks))?.LocalPort
+            ?? 10808;
+        var apiPort = AetherPorts.Unreserved(
+            Utils.GetFreePort(localPort + (int)EInboundProtocol.perAppApi),
+            AetherPorts.ListenPortOf(_config.CoreBasicItem.AetherListenPort));
+        _coreConfig.api = new Api4Ray
+        {
+            tag = Global.PerAppApiTag,
+            listen = $"{Global.Loopback}:{apiPort}",
+            services = ["RoutingService"],
+        };
+        return Global.PerAppBalancerTag;
     }
 
     private void GenRoutingUserRule(RulesItem4Ray? userRule)
