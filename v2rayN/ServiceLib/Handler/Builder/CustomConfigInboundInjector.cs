@@ -25,7 +25,8 @@ public static class CustomConfigInboundInjector
     /// <summary>Returns the config with the app's inbounds ensured, or the
     /// input unchanged when it does not parse or nothing was missing.</summary>
     public static string Inject(string? configContent, int localPort, bool tunEnabled, int tunMtu,
-        IReadOnlyList<string>? perAppApps, bool onlyLocalInbound = false, bool iranPreset = false)
+        IReadOnlyList<string>? perAppApps, bool onlyLocalInbound = false, bool iranPreset = false,
+        bool perAppEnabled = true)
     {
         if (configContent.IsNullOrEmpty())
         {
@@ -206,7 +207,7 @@ public static class CustomConfigInboundInjector
             {
                 try
                 {
-                    var (tunChanged, tunRules) = EnsureTunRules(root, perAppApps, Str(local, "tag"), Str(tun, "tag"));
+                    var (tunChanged, tunRules) = EnsureTunRules(root, perAppApps, Str(local, "tag"), Str(tun, "tag"), localPort, perAppEnabled);
                     changed |= tunChanged;
                     prepend.AddRange(tunRules);
                 }
@@ -413,7 +414,8 @@ public static class CustomConfigInboundInjector
     // mirroring the normal TUN generation. Only added when the config has
     // the outbounds they point at; the dns outbound is ensured.
     private static (bool Changed, List<JsonObject> Rules) EnsureTunRules(JsonObject root,
-        IReadOnlyList<string>? perAppApps, string? localTag, string? tunTag)
+        IReadOnlyList<string>? perAppApps, string? localTag, string? tunTag, int localPort,
+        bool perAppEnabled)
     {
         var changed = false;
         if (!HasOutbound(root, Global.DnsOutboundTag))
@@ -449,10 +451,31 @@ public static class CustomConfigInboundInjector
             prepend.Add(Rule(("process", Strings("xray/", "self/")), ("outboundTag", Global.DirectTag)));
         }
         var apps = (perAppApps ?? []).Where(t => t.IsNotEmpty()).ToList();
-        if (apps.Count > 0 && HasOutbound(root, Global.DirectTag))
+        if (apps.Count > 0)
         {
-            prepend.Add(Rule(("port", "53"), ("process", Strings(apps)), ("outboundTag", Global.DnsOutboundTag)));
-            prepend.Add(Rule(("process", Strings(apps)), ("outboundTag", Global.DirectTag)));
+            // SaeidN S17: same hot-toggle shape as generated configs —
+            // the process rule points at the perapp-balancer and the
+            // toggle flips its override through the API, so the rule is
+            // emitted whether Per-App is on or off. The balancer's
+            // selector deliberately matches no outbound, so its own pick
+            // is empty and fallbackTag (the config's main proxy outbound)
+            // decides: listed apps use the tunnel until the override
+            // says direct, and no selector prefix can collide with the
+            // config's own tags. When the shape is unsafe (sing-box
+            // config, no identifiable proxy outbound, a foreign api
+            // object, ...) the old behaviour is kept: a direct rule only
+            // while enabled, and toggling reloads.
+            var hot = TryEnsurePerAppBalancer(root, localPort);
+            if (hot)
+            {
+                prepend.Add(Rule(("port", "53"), ("process", Strings(apps)), ("outboundTag", Global.DnsOutboundTag)));
+                prepend.Add(Rule(("process", Strings(apps)), ("balancerTag", Global.PerAppBalancerTag)));
+            }
+            else if (perAppEnabled && HasOutbound(root, Global.DirectTag))
+            {
+                prepend.Add(Rule(("port", "53"), ("process", Strings(apps)), ("outboundTag", Global.DnsOutboundTag)));
+                prepend.Add(Rule(("process", Strings(apps)), ("outboundTag", Global.DirectTag)));
+            }
         }
         // The config's own inbound tags, not assumed "tun"/"socks": a
         // template naming them "tun-in"/"socks-in" would never match.
@@ -462,6 +485,126 @@ public static class CustomConfigInboundInjector
             ("outboundTag", Global.DnsOutboundTag)));
 
         return (true, prepend);
+    }
+
+    // SaeidN S17: add the perapp-balancer + RoutingService API to a
+    // Custom config when that is unambiguous. False (keep the old direct
+    // rule + reload toggle) when: the config is sing-box-shaped, no main
+    // proxy outbound can be identified, a perapp-balancer or our API tag
+    // already exists, or the config carries its own api object that does
+    // not already expose RoutingService on a listen address.
+    private static bool TryEnsurePerAppBalancer(JsonObject root, int localPort)
+    {
+        try
+        {
+            var outbounds = root["outbounds"] as JsonArray;
+            if (outbounds == null)
+            {
+                return false;
+            }
+            var outboundList = outbounds.OfType<JsonObject>().ToList();
+            if (outboundList.Any(t => Str(t, "type") != null)
+                && !outboundList.Any(t => Str(t, "protocol") != null))
+            {
+                Logging.SaveLog("CustomConfigInboundInjector: Per-App hot toggle skipped (sing-box-shaped config)");
+                return false;
+            }
+            if (outboundList.Any(t => Str(t, "tag") == Global.PerAppApiTag))
+            {
+                Logging.SaveLog("CustomConfigInboundInjector: Per-App hot toggle skipped (API tag already used)");
+                return false;
+            }
+            var routing = root["routing"] as JsonObject;
+            var balancers = routing?["balancers"] as JsonArray;
+            if (balancers != null && balancers.OfType<JsonObject>()
+                    .Any(t => Str(t, "tag") == Global.PerAppBalancerTag))
+            {
+                Logging.SaveLog("CustomConfigInboundInjector: Per-App hot toggle skipped (balancer tag already used)");
+                return false;
+            }
+            // The main proxy outbound: first tagged outbound that is not
+            // direct/block/dns and not a freedom/blackhole/dns protocol.
+            var proxy = outboundList.FirstOrDefault(t =>
+            {
+                var tag = Str(t, "tag");
+                var protocol = Str(t, "protocol");
+                return tag.IsNotEmpty()
+                    && tag != Global.DirectTag && tag != Global.BlockTag && tag != Global.DnsOutboundTag
+                    && protocol.IsNotEmpty()
+                    && !protocol.Equals("freedom", StringComparison.OrdinalIgnoreCase)
+                    && !protocol.Equals("blackhole", StringComparison.OrdinalIgnoreCase)
+                    && !protocol.Equals("dns", StringComparison.OrdinalIgnoreCase);
+            });
+            var proxyTag = Str(proxy!, "tag");
+            if (proxy == null || proxyTag.IsNullOrEmpty())
+            {
+                Logging.SaveLog("CustomConfigInboundInjector: Per-App hot toggle skipped (no main proxy outbound)");
+                return false;
+            }
+            // API: reuse the config's own when it already serves
+            // RoutingService on a listen address; never rewrite a
+            // foreign api object.
+            var api = root["api"] as JsonObject;
+            if (root.ContainsKey("api"))
+            {
+                var services = api?["services"] as JsonArray;
+                if (api == null || Str(api, "listen").IsNullOrEmpty()
+                    || services == null
+                    || !services.Any(t => SafeString(t) == "RoutingService"))
+                {
+                    Logging.SaveLog("CustomConfigInboundInjector: Per-App hot toggle skipped (foreign api object)");
+                    return false;
+                }
+            }
+            else
+            {
+                var apiPort = Utils.GetFreePort(localPort + (int)EInboundProtocol.perAppApi);
+                var inbounds = root["inbounds"] as JsonArray;
+                while (inbounds != null && inbounds.OfType<JsonObject>().Any(t => BindsPort(t, apiPort)))
+                {
+                    apiPort = Utils.GetFreePort(apiPort + 1);
+                }
+                root["api"] = new JsonObject
+                {
+                    ["tag"] = Global.PerAppApiTag,
+                    ["listen"] = $"{Global.Loopback}:{apiPort}",
+                    ["services"] = Strings("RoutingService"),
+                };
+            }
+            if (!HasOutbound(root, Global.DirectTag))
+            {
+                outbounds.Add(new JsonObject
+                {
+                    ["tag"] = Global.DirectTag,
+                    ["protocol"] = "freedom",
+                    ["settings"] = new JsonObject { ["domainStrategy"] = "UseIP" },
+                });
+            }
+            if (routing == null)
+            {
+                routing = new JsonObject();
+                root["routing"] = routing;
+            }
+            balancers = routing["balancers"] as JsonArray;
+            if (balancers == null)
+            {
+                balancers = [];
+                routing["balancers"] = balancers;
+            }
+            balancers.Add(new JsonObject
+            {
+                ["tag"] = Global.PerAppBalancerTag,
+                ["selector"] = Strings("saeidn-perapp-none"),
+                ["strategy"] = new JsonObject { ["type"] = "random" },
+                ["fallbackTag"] = proxyTag,
+            });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"CustomConfigInboundInjector: Per-App hot toggle skipped ({ex.Message})");
+            return false;
+        }
     }
 
     // SaeidN S11: Iran preset inside a Custom (Xray) config: direct
