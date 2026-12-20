@@ -288,7 +288,10 @@ public sealed class SmartSelectService
     public async Task RemoveIranPresetAsync()
     {
         var routings = await ConfigDbQuery.RoutingItems() ?? [];
-        var previous = routings.FirstOrDefault(t => t.Id == Smart.PreviousRoutingId);
+        // S15: always leave the preset routing set. A restored backup may
+        // have no PreviousRoutingId; S14 then left the preset active while
+        // the toggle showed off, so it looked permanently on.
+        var previous = SmartLogic.ChooseRoutingAfterIranPresetOff(routings, Smart.PreviousRoutingId);
         if (previous != null)
         {
             await ConfigDbHandler.SetDefaultRouting(previous);
