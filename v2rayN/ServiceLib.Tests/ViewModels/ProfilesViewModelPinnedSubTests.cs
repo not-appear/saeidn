@@ -122,4 +122,26 @@ public class ProfilesViewModelSubSelectionTests
         await accepts.Should().BeEqualTo(1);
         await current.Id.Should().BeEqualTo("b");
     }
+
+    // SaeidN S12: chip highlight flag notifies, so the active pinned
+    // group can be shown green.
+    [Test]
+    public async Task IsPinnedActive_NotifiesOnChange()
+    {
+        var sub = Sub("a", pinned: true);
+        var notified = 0;
+        sub.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SubItem.IsPinnedActive))
+            {
+                notified++;
+            }
+        };
+
+        sub.IsPinnedActive = true;
+        sub.IsPinnedActive = true;
+        sub.IsPinnedActive = false;
+
+        await notified.Should().BeEqualTo(2);
+    }
 }

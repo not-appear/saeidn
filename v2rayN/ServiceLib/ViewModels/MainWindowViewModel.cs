@@ -766,6 +766,23 @@ public partial class MainWindowViewModel : MyReactiveObject
             await Task.Run(async () =>
             {
                 await LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context);
+                // SaeidN S12: toggling options repeatedly could leave no
+                // core running at all (stale TUN adapter/routes or a
+                // leftover core from the previous reload), and every
+                // later toggle kept failing the same way. Verify the
+                // core actually runs after a reload; if not, retry once
+                // — LoadCore reaps orphans and removes the TUN device
+                // first, so the retry starts from a clean slate.
+                if (!CoreManager.Instance.IsCoreRunning && StatusBarViewModel.IsPowerEnabled)
+                {
+                    Logging.SaveLog("Reload: core not running after load, retrying once");
+                    NoticeManager.Instance.Enqueue("Core did not start; retrying once...");
+                    await Task.Delay(500);
+                    await LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context);
+                    Logging.SaveLog(CoreManager.Instance.IsCoreRunning
+                        ? "Reload: core running after retry"
+                        : "Reload: core still not running after retry");
+                }
                 // SaeidN: a failed start must not leave the system proxy
                 // pointing at a dead local port.
                 await SysProxyHandler.UpdateSysProxy(_config, !CoreManager.Instance.IsCoreRunning);

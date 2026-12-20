@@ -23,167 +23,97 @@
         </Style>
     </UserControl.Styles>
     <Grid>
-        <DockPanel Margin="{StaticResource Margin8}">
-            <StackPanel
-                Margin="{StaticResource MarginLr8}"
-                VerticalAlignment="Center"
-                DockPanel.Dock="Right">
+        <!-- SaeidN S12: bottom bar redesign, grouped like the WPF bar:
+             connection / tools / options / status, uniform controls. -->
+        <DockPanel Height="52" Margin="4" LastChildFill="True">
+            <StackPanel Margin="8,0" VerticalAlignment="Center" DockPanel.Dock="Right">
                 <TextBlock x:Name="txtSpeedProxyDisplay" HorizontalAlignment="Right" />
-                <Border Margin="1" />
                 <TextBlock x:Name="txtSpeedDirectDisplay" HorizontalAlignment="Right" />
             </StackPanel>
 
-            <!-- SaeidN: circular Enable/Disable power button -->
-            <StackPanel
-                Margin="{StaticResource MarginLr8}"
-                VerticalAlignment="Center"
-                DockPanel.Dock="Left"
-                Orientation="Horizontal">
-                <Border
-                    x:Name="powerCircle"
-                    Width="42"
-                    Height="42"
-                    Margin="{StaticResource Margin4}"
-                    VerticalAlignment="Center"
-                    Classes="power"
-                    Classes.busy="{Binding IsPowerBusy}"
-                    Classes.on="{Binding IsCoreRunning}"
-                    CornerRadius="21">
-                    <Button
-                        x:Name="btnPower"
-                        Padding="0"
-                        HorizontalAlignment="Stretch"
-                        VerticalAlignment="Stretch"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        CornerRadius="21"
-                        Cursor="Hand"
-                        ToolTip.Tip="{Binding PowerToolTipText}">
-                        <PathIcon
-                            Width="24"
-                            Height="24"
-                            Data="M13,3h-2v10h2V3zM12,5C8.13,5,5,8.13,5,12s3.13,7,7,7,7-3.13,7-7h-2c0,2.76-2.24,5-5,5s-5-2.24-5-5,2.24-5,5-5V5z"
-                            Foreground="White" />
-                    </Button>
-                </Border>
-                <TextBlock
-                    x:Name="txtPower"
-                    Margin="{StaticResource MarginLr8}"
-                    VerticalAlignment="Center"
-                    FontWeight="SemiBold"
-                    Text="{Binding PowerButtonText}" />
-            </StackPanel>
+            <Border Margin="6,6,3,6" Padding="8,0" VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    CornerRadius="10" DockPanel.Dock="Left">
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <Border x:Name="powerCircle" Width="38" Height="38" VerticalAlignment="Center"
+                            Classes="power" Classes.busy="{Binding IsPowerBusy}"
+                            Classes.on="{Binding IsCoreRunning}" CornerRadius="19">
+                        <Button x:Name="btnPower" Padding="0" HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch" Background="Transparent"
+                                BorderThickness="0" CornerRadius="19" Cursor="Hand"
+                                ToolTip.Tip="{Binding PowerToolTipText}">
+                            <PathIcon Width="22" Height="22"
+                                      Data="M13,3h-2v10h2V3zM12,5C8.13,5,5,8.13,5,12s3.13,7,7,7,7-3.13,7-7h-2c0,2.76-2.24,5-5,5s-5-2.24-5-5,2.24-5,5-5V5z"
+                                      Foreground="White" />
+                        </Button>
+                    </Border>
+                    <TextBlock x:Name="txtPower" Margin="6,0,10,0" VerticalAlignment="Center"
+                               FontWeight="SemiBold" Text="{Binding PowerButtonText}" />
+                    <StackPanel x:Name="spEnableTun" VerticalAlignment="Center" Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.TbEnableTunAs}" />
+                        <ToggleSwitch x:Name="togEnableTun" Margin="4,0,10,0" VerticalAlignment="Center"
+                                      Theme="{DynamicResource SimpleToggleSwitch}" />
+                    </StackPanel>
+                    <StackPanel x:Name="spEnablePerApp" VerticalAlignment="Center" Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="Per-App" />
+                        <ToggleSwitch x:Name="togEnablePerApp" Margin="4,0,6,0" VerticalAlignment="Center"
+                                      Theme="{DynamicResource SimpleToggleSwitch}" />
+                        <Button x:Name="btnPerAppApps" Height="30" Padding="10,0" VerticalAlignment="Center"
+                                ToolTip.Tip="Choose which apps bypass the proxy" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
-            <StackPanel
-                Margin="{StaticResource MarginLr8}"
-                VerticalAlignment="Center"
-                DockPanel.Dock="Left">
-                <TextBlock x:Name="txtInboundDisplay" />
-                <Border Margin="1" />
-                <TextBlock x:Name="txtInboundLanDisplay" />
-            </StackPanel>
+            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    CornerRadius="10" DockPanel.Dock="Left">
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <Button x:Name="btnDiagnostics" Height="30" Margin="0,0,6,0" Padding="10,0"
+                            VerticalAlignment="Center" Content="{x:Static resx:ResUI.TbDiagnostics}"
+                            ToolTip.Tip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
+                    <Button x:Name="btnSmartSelect" Height="30" Padding="10,0" VerticalAlignment="Center"
+                            Content="{x:Static resx:ResUI.TbSmartSelect}"
+                            ToolTip.Tip="{x:Static resx:ResUI.TbSmartSelectHint}" />
+                </StackPanel>
+            </Border>
 
-            <StackPanel
-                x:Name="spEnableTun"
-                Margin="{StaticResource MarginLr8}"
-                VerticalAlignment="Center"
-                DockPanel.Dock="Left"
-                Orientation="Horizontal">
-                <TextBlock
-                    Margin="{StaticResource MarginLr8}"
-                    VerticalAlignment="Center"
-                    Text="{x:Static resx:ResUI.TbEnableTunAs}" />
-                <ToggleSwitch
-                    x:Name="togEnableTun"
-                    Margin="{StaticResource Margin4}"
-                    HorizontalAlignment="Center"
-                    Theme="{DynamicResource SimpleToggleSwitch}" />
-            </StackPanel>
+            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    CornerRadius="10" DockPanel.Dock="Left">
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.TbSmartAuto}" />
+                    <ToggleSwitch x:Name="togSmartAuto" Margin="4,0,10,0" VerticalAlignment="Center"
+                                  Theme="{DynamicResource SimpleToggleSwitch}" />
+                    <TextBlock VerticalAlignment="Center" Text="{x:Static resx:ResUI.TbIranPreset}" />
+                    <ToggleSwitch x:Name="togIranPreset" Margin="4,0,0,0" VerticalAlignment="Center"
+                                  Theme="{DynamicResource SimpleToggleSwitch}"
+                                  ToolTip.Tip="{x:Static resx:ResUI.TbIranPresetHint}" />
+                </StackPanel>
+            </Border>
 
-            <!-- SaeidN: per-app bypass toggle -->
-            <StackPanel
-                x:Name="spEnablePerApp"
-                Margin="{StaticResource MarginLr8}"
-                VerticalAlignment="Center"
-                DockPanel.Dock="Left"
-                Orientation="Horizontal">
-                <TextBlock
-                    Margin="{StaticResource MarginLr8}"
-                    VerticalAlignment="Center"
-                    Text="Per-App" />
-                <ToggleSwitch
-                    x:Name="togEnablePerApp"
-                    Margin="{StaticResource Margin4}"
-                    HorizontalAlignment="Center"
-                    Theme="{DynamicResource SimpleToggleSwitch}" />
-                <Button
-                    x:Name="btnPerAppApps"
-                    Margin="{StaticResource Margin4}"
-                    VerticalAlignment="Center"
-                    ToolTip.Tip="Choose which apps bypass the proxy" />
-                <!-- SaeidN S7: network diagnostics -->
-                <Button
-                    x:Name="btnDiagnostics"
-                    Margin="{StaticResource Margin4}"
-                    VerticalAlignment="Center"
-                    Content="{x:Static resx:ResUI.TbDiagnostics}"
-                    ToolTip.Tip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
-                <!-- SaeidN S8: smart select + auto-fallback + Iran preset -->
-                <Button
-                    x:Name="btnSmartSelect"
-                    Margin="{StaticResource Margin4}"
-                    VerticalAlignment="Center"
-                    Content="{x:Static resx:ResUI.TbSmartSelect}"
-                    ToolTip.Tip="{x:Static resx:ResUI.TbSmartSelectHint}" />
-                <TextBlock
-                    Margin="{StaticResource MarginLr8}"
-                    VerticalAlignment="Center"
-                    Text="{x:Static resx:ResUI.TbSmartAuto}" />
-                <ToggleSwitch
-                    x:Name="togSmartAuto"
-                    Margin="{StaticResource Margin4}"
-                    VerticalAlignment="Center"
-                    Theme="{DynamicResource SimpleToggleSwitch}" />
-                <TextBlock
-                    Margin="{StaticResource MarginLr8}"
-                    VerticalAlignment="Center"
-                    Text="{x:Static resx:ResUI.TbIranPreset}" />
-                <ToggleSwitch
-                    x:Name="togIranPreset"
-                    Margin="{StaticResource Margin4}"
-                    VerticalAlignment="Center"
-                    Theme="{DynamicResource SimpleToggleSwitch}"
-                    ToolTip.Tip="{x:Static resx:ResUI.TbIranPresetHint}" />
-            </StackPanel>
+            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1"
+                    CornerRadius="10" DockPanel.Dock="Left">
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="txtInboundDisplay" />
+                        <TextBlock x:Name="txtInboundLanDisplay" />
+                    </StackPanel>
+                    <ComboBox x:Name="cmbSystemProxy" Width="140" Margin="0,0,8,0" VerticalAlignment="Center"
+                              ToolTip.Tip="{x:Static resx:ResUI.menuSystemproxy}">
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyClear}" />
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxySet}" />
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyNothing}" />
+                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyPac}" />
+                    </ComboBox>
+                    <ComboBox x:Name="cmbRoutings2" Width="140" VerticalAlignment="Center"
+                              DisplayMemberBinding="{Binding Remarks}" ItemsSource="{Binding RoutingItems}"
+                              ToolTip.Tip="{x:Static resx:ResUI.menuRouting}" />
+                </StackPanel>
+            </Border>
 
-            <StackPanel
-                Margin="{StaticResource MarginLr8}"
-                VerticalAlignment="Center"
-                DockPanel.Dock="Left"
-                Orientation="Horizontal">
-                <ComboBox
-                    x:Name="cmbSystemProxy"
-                    Width="160"
-                    Margin="{StaticResource MarginLr8}"
-                    ToolTip.Tip="{x:Static resx:ResUI.menuSystemproxy}">
-                    <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyClear}" />
-                    <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxySet}" />
-                    <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyNothing}" />
-                    <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyPac}" />
-                </ComboBox>
-
-                <ComboBox
-                    x:Name="cmbRoutings2"
-                    Width="160"
-                    Margin="{StaticResource MarginLr8}"
-                    DisplayMemberBinding="{Binding Remarks}"
-                    ItemsSource="{Binding RoutingItems}"
-                    ToolTip.Tip="{x:Static resx:ResUI.menuRouting}" />
-            </StackPanel>
-
-            <StackPanel Margin="{StaticResource MarginLr8}" VerticalAlignment="Center">
+            <StackPanel Margin="8,0" VerticalAlignment="Center">
                 <TextBlock x:Name="txtRunningServerDisplay" />
-                <Border Margin="1" />
                 <TextBlock x:Name="txtRunningInfoDisplay" />
             </StackPanel>
         </DockPanel>
