@@ -1,7 +1,29 @@
 namespace ServiceLib.Models.Entities;
 
-public class SubItem
+public class SubItem : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    // SaeidN S12: true while this pinned group is the selected one, so
+    // the chip can highlight. Display only, never stored or serialized.
+    private bool _isPinnedActive;
+
+    [Ignore]
+    [JsonIgnore]
+    public bool IsPinnedActive
+    {
+        get => _isPinnedActive;
+        set
+        {
+            if (_isPinnedActive == value)
+            {
+                return;
+            }
+            _isPinnedActive = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPinnedActive)));
+        }
+    }
+
     [PrimaryKey]
     public string Id { get; set; }
 

@@ -125,20 +125,49 @@ public static class CustomConfigInboundInjector
                     tun["settings"] = settings;
                 }
                 changed |= SetIfMissing(settings, "name", "xray_tun");
-                if (settings["gateway"] is not JsonArray { Count: > 0 })
+                // SaeidN S12: mirror the normal-profile TUN (V2rayInboundService).
+                // The injected TUN used to route only 0.0.0.0/0 with an IPv4
+                // gateway, so IPv6 bypassed the tunnel entirely: filtered
+                // sites with AAAA records half-opened direct (YouTube fine
+                // over IPv4, other sites broken) while the tunnel looked up.
+                // Route ::/0 into the TUN with an IPv6 gateway, and ask Xray
+                // to WFP-block DNS/misconfigured-TUN leaks on Windows.
+                if (settings["gateway"] is not JsonArray { Count: > 0 } gateway)
                 {
-                    settings["gateway"] = new JsonArray("172.18.0.1/30");
+                    settings["gateway"] = new JsonArray("172.18.0.1/30", "fc00::172:18:0:1/126");
                     changed = true;
                 }
-                if (settings["autoSystemRoutingTable"] is not JsonArray { Count: > 0 })
+                else if (!gateway.Any(t => (SafeString(t) ?? string.Empty).Contains(':')))
                 {
-                    settings["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0");
+                    gateway.Add(JsonValue.Create("fc00::172:18:0:1/126"));
+                    changed = true;
+                }
+                if (settings["autoSystemRoutingTable"] is not JsonArray { Count: > 0 } routes)
+                {
+                    settings["autoSystemRoutingTable"] = new JsonArray("0.0.0.0/0", "::/0");
+                    changed = true;
+                }
+                else if (!routes.Any(t => SafeString(t) == "::/0"))
+                {
+                    routes.Add(JsonValue.Create("::/0"));
+                    changed = true;
+                }
+                if (settings["autoSystemWfpBlockLeak"] == null)
+                {
+                    settings["autoSystemWfpBlockLeak"] = new JsonArray("dns", "misconfigtun");
                     changed = true;
                 }
                 changed |= SetIfMissing(settings, "autoOutboundsInterface", "auto");
-                if (tunMtu > 0 && settings["MTU"] == null)
+                // SaeidN S12: cap an oversized phone MTU (9000 jumbo from the
+                // Android template fragments/black-holes on Iranian links,
+                // another half-open cause); 1280 is the safe TUN default.
+                var effectiveMtu = tunMtu is > 0 and <= 1500 ? tunMtu : 1280;
+                var currentMtu = settings["MTU"] is JsonValue mtuValue && mtuValue.TryGetValue<int>(out var mtuInt)
+                    ? mtuInt
+                    : 0;
+                if (currentMtu != effectiveMtu && (currentMtu <= 0 || currentMtu > 1500))
                 {
-                    settings["MTU"] = tunMtu;
+                    settings["MTU"] = effectiveMtu;
                     changed = true;
                 }
                 if (tun["sniffing"] == null)

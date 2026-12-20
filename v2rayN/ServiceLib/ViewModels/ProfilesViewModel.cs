@@ -44,6 +44,11 @@ public partial class ProfilesViewModel : MyReactiveObject
     // dropdown so they stay visible however many subs exist.
     public BulkObservableCollection<SubItem> PinnedSubItems { get; } = [];
 
+    // SaeidN S12: true while a delay/real-delay/speed test run is active,
+    // so the Stop button shows (upstream only had Esc, undiscoverable).
+    [Reactive]
+    public partial bool IsSpeedTesting { get; set; }
+
     [Reactive]
     public partial ProfileItemModel SelectedProfile { get; set; }
 
@@ -141,6 +146,7 @@ public partial class ProfilesViewModel : MyReactiveObject
     public ReactiveCommand<SubItem, RxVoid> SelectSubCmd { get; }
     public ReactiveCommand<SubItem, RxVoid> TogglePinSubCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> TogglePinSelectedSubCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> StopSpeedtestCmd { get; }
 
     #endregion Menu
 
@@ -162,6 +168,7 @@ public partial class ProfilesViewModel : MyReactiveObject
             {
                 this.RaisePropertyChanged(nameof(SelectedSubGroup));
                 this.RaisePropertyChanged(nameof(CanPinSelectedSub));
+                RefreshPinnedActive();
             });
         this.WhenAnyValue(x => x.SelectedSub)
             .DistinctUntilChanged()
@@ -317,6 +324,8 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await TogglePinSubAsync(SelectedSub);
         }, this.WhenAnyValue(x => x.SelectedSub, sub => sub?.Id.IsNotEmpty() == true));
+        StopSpeedtestCmd = ReactiveCommand.Create(() => ServerSpeedtestStop(),
+            this.WhenAnyValue(x => x.IsSpeedTesting));
 
         #endregion WhenAnyValue && ReactiveCommand
 
@@ -433,6 +442,15 @@ public partial class ProfilesViewModel : MyReactiveObject
     public static List<SubItem> PinnedSubs(IEnumerable<SubItem> subItems)
         => subItems.Where(t => t.Pinned && t.Id.IsNotEmpty()).ToList();
 
+    // SaeidN S12: highlight the pinned chip of the selected group.
+    private void RefreshPinnedActive()
+    {
+        foreach (var item in PinnedSubItems)
+        {
+            item.IsPinnedActive = SelectedSub != null && item.Id == SelectedSub.Id;
+        }
+    }
+
     private async Task TogglePinSubAsync(SubItem? sub)
     {
         if (sub == null || sub.Id.IsNullOrEmpty())
@@ -452,6 +470,7 @@ public partial class ProfilesViewModel : MyReactiveObject
             item.Pinned = pinned;
         }
         PinnedSubItems.ReplaceRange(PinnedSubs(SubItems));
+        RefreshPinnedActive();
         this.RaisePropertyChanged(nameof(SelectedSub));
     }
 
@@ -585,6 +604,7 @@ public partial class ProfilesViewModel : MyReactiveObject
 
         // SaeidN: pinned chips beside the selector.
         PinnedSubItems.ReplaceRange(PinnedSubs(subItems));
+        RefreshPinnedActive();
 
         // SaeidN: keep the group the user is looking at across a refresh;
         // only fall back to the saved group, then "All", when it is gone.
@@ -1113,7 +1133,11 @@ public partial class ProfilesViewModel : MyReactiveObject
             }
             await Task.CompletedTask;
         });
-        _speedtestService?.RunLoop(actionType, lstSelected);
+        // SaeidN S12: surface the run so a Stop button can show; partial
+        // results already streamed into the grid are kept on cancel.
+        IsSpeedTesting = true;
+        _ = _speedtestService.RunLoop(actionType, lstSelected)
+            .ContinueWith(_ => RxSchedulers.MainThreadScheduler.Schedule(() => IsSpeedTesting = false));
     }
 
     public void ServerSpeedtestStop()

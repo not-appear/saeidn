@@ -15,215 +15,229 @@
     Style="{StaticResource ViewGlobal}"
     mc:Ignorable="d">
     <Grid>
-        <materialDesign:ColorZone
-            Height="auto"
-            Margin="{StaticResource Margin4}"
-            Mode="Standard">
-            <DockPanel>
+        <!-- SaeidN S12: bottom bar redesign. One coherent row of grouped
+             sections (connection / tools / options / status), uniform
+             pill controls and captions, narrower than the old mishmash
+             of switches, outlined buttons and floating combos. -->
+        <materialDesign:ColorZone Margin="{StaticResource Margin4}" Mode="Standard">
+            <DockPanel Height="52" LastChildFill="True">
+                <!-- status: speed -->
                 <StackPanel
-                    Margin="{StaticResource MarginLeftRight8}"
+                    Margin="8,0"
                     VerticalAlignment="Center"
                     DockPanel.Dock="Right">
                     <TextBlock
                         x:Name="txtSpeedProxyDisplay"
                         HorizontalAlignment="Right"
                         Style="{StaticResource StatusbarItem}" />
-                    <Border Margin="1" />
                     <TextBlock
                         x:Name="txtSpeedDirectDisplay"
                         HorizontalAlignment="Right"
                         Style="{StaticResource StatusbarItem}" />
                 </StackPanel>
 
-                <!-- SaeidN: circular Enable/Disable power button, green
-                     while the core actually runs, grey while stopped -->
-                <StackPanel
-                    Width="Auto"
-                    Margin="{StaticResource MarginLeftRight8}"
+                <!-- connection: power + TUN + Per-App -->
+                <Border
+                    Margin="6,6,3,6"
+                    Padding="8,0"
                     VerticalAlignment="Center"
-                    DockPanel.Dock="Left"
-                    Orientation="Horizontal">
-                    <Button
-                        x:Name="btnPower"
-                        Width="42"
-                        Height="42"
-                        Margin="{StaticResource Margin4}"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="Power">
-                        <Button.Style>
-                            <Style TargetType="Button">
-                                <Setter Property="Background" Value="#737373" />
-                                <Setter Property="Foreground" Value="White" />
-                                <Setter Property="Cursor" Value="Hand" />
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="Button">
-                                            <Grid>
-                                                <Ellipse Fill="{TemplateBinding Background}" />
-                                                <materialDesign:PackIcon
-                                                    Width="24"
-                                                    Height="24"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center"
-                                                    Foreground="{TemplateBinding Foreground}"
-                                                    Kind="Power" />
-                                            </Grid>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCoreRunning}" Value="True">
-                                        <Setter Property="Background" Value="#16A34A" />
-                                    </DataTrigger>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="Opacity" Value="0.85" />
-                                    </Trigger>
-                                    <Trigger Property="IsEnabled" Value="False">
-                                        <Setter Property="Opacity" Value="0.85" />
-                                        <Setter Property="Cursor" Value="Wait" />
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-                    <TextBlock
-                        x:Name="txtPower"
-                        Margin="{StaticResource MarginLeftRight8}"
-                        VerticalAlignment="Center"
-                        FontWeight="SemiBold"
-                        Style="{StaticResource StatusbarItem}" />
-                </StackPanel>
-
-                <StackPanel
-                    Width="Auto"
-                    Margin="{StaticResource MarginLeftRight8}"
-                    VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderThickness="1"
+                    CornerRadius="10"
                     DockPanel.Dock="Left">
-                    <TextBlock x:Name="txtInboundDisplay" Style="{StaticResource StatusbarItem}" />
-                    <Border Margin="1" />
-                    <TextBlock x:Name="txtInboundLanDisplay" Style="{StaticResource StatusbarItem}" />
-                </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                        <Button
+                            x:Name="btnPower"
+                            Width="38"
+                            Height="38"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Power">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="#737373" />
+                                    <Setter Property="Foreground" Value="White" />
+                                    <Setter Property="Cursor" Value="Hand" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Grid>
+                                                    <Ellipse Fill="{TemplateBinding Background}" />
+                                                    <materialDesign:PackIcon
+                                                        Width="22"
+                                                        Height="22"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Foreground="{TemplateBinding Foreground}"
+                                                        Kind="Power" />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Opacity" Value="0.85" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.85" />
+                                            <Setter Property="Cursor" Value="Wait" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <TextBlock
+                            x:Name="txtPower"
+                            Margin="6,0,10,0"
+                            VerticalAlignment="Center"
+                            FontWeight="SemiBold"
+                            Style="{StaticResource StatusbarItem}" />
+                        <StackPanel
+                            x:Name="spEnableTun"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource StatusbarItem}"
+                                Text="{x:Static resx:ResUI.TbEnableTunAs}" />
+                            <ToggleButton
+                                x:Name="togEnableTun"
+                                Margin="4,0,10,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{x:Static resx:ResUI.TbEnableTunAs}" />
+                        </StackPanel>
+                        <StackPanel
+                            x:Name="spEnablePerApp"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource StatusbarItem}"
+                                Text="Per-App" />
+                            <ToggleButton
+                                x:Name="togEnablePerApp"
+                                Margin="4,0,6,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="Per-App" />
+                            <Button
+                                x:Name="btnPerAppApps"
+                                Height="30"
+                                Padding="10,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="Per-App apps"
+                                Style="{StaticResource MaterialDesignOutlinedButton}"
+                                ToolTip="Choose which apps bypass the proxy" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- tools: diagnostics + smart select -->
+                <Border
+                    Margin="3,6"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    DockPanel.Dock="Left">
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                        <Button
+                            x:Name="btnDiagnostics"
+                            Height="30"
+                            Margin="0,0,6,0"
+                            Padding="10,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static resx:ResUI.TbDiagnostics}"
+                            Content="{x:Static resx:ResUI.TbDiagnostics}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            ToolTip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
+                        <Button
+                            x:Name="btnSmartSelect"
+                            Height="30"
+                            Padding="10,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static resx:ResUI.TbSmartSelect}"
+                            Content="{x:Static resx:ResUI.TbSmartSelect}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            ToolTip="{x:Static resx:ResUI.TbSmartSelectHint}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- options: auto-fallback + Iran preset -->
+                <Border
+                    Margin="3,6"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    DockPanel.Dock="Left">
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Style="{StaticResource StatusbarItem}"
+                            Text="{x:Static resx:ResUI.TbSmartAuto}" />
+                        <ToggleButton
+                            x:Name="togSmartAuto"
+                            Margin="4,0,10,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static resx:ResUI.TbSmartAuto}" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Style="{StaticResource StatusbarItem}"
+                            Text="{x:Static resx:ResUI.TbIranPreset}" />
+                        <ToggleButton
+                            x:Name="togIranPreset"
+                            Margin="4,0,0,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static resx:ResUI.TbIranPreset}"
+                            ToolTip="{x:Static resx:ResUI.TbIranPresetHint}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- status: local port + system proxy + routing -->
+                <Border
+                    Margin="3,6"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    BorderBrush="{DynamicResource MaterialDesignDivider}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    DockPanel.Dock="Left">
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                        <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="txtInboundDisplay" Style="{StaticResource StatusbarItem}" />
+                            <TextBlock x:Name="txtInboundLanDisplay" Style="{StaticResource StatusbarItem}" />
+                        </StackPanel>
+                        <ComboBox
+                            x:Name="cmbSystemProxy"
+                            Width="140"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            materialDesign:HintAssist.Hint="{x:Static resx:ResUI.menuSystemproxy}"
+                            AutomationProperties.Name="{x:Static resx:ResUI.menuSystemproxy}"
+                            FontSize="{DynamicResource StdFontSize}"
+                            Style="{StaticResource MaterialDesignFloatingHintComboBox}">
+                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyClear}" />
+                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxySet}" />
+                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyNothing}" />
+                            <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyPac}" />
+                        </ComboBox>
+                        <ComboBox
+                            x:Name="cmbRoutings2"
+                            Width="140"
+                            VerticalAlignment="Center"
+                            materialDesign:HintAssist.Hint="{x:Static resx:ResUI.menuRouting}"
+                            AutomationProperties.Name="{x:Static resx:ResUI.menuRouting}"
+                            DisplayMemberPath="Remarks"
+                            FontSize="{DynamicResource StdFontSize}"
+                            Style="{StaticResource MaterialDesignFloatingHintComboBox}" />
+                    </StackPanel>
+                </Border>
 
                 <StackPanel
-                    x:Name="spEnableTun"
-                    Width="Auto"
-                    Margin="{StaticResource MarginLeftRight8}"
-                    VerticalAlignment="Center"
-                    DockPanel.Dock="Left"
-                    Orientation="Horizontal">
-                    <TextBlock
-                        Margin="{StaticResource MarginLeftRight8}"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource StatusbarItem}"
-                        Text="{x:Static resx:ResUI.TbEnableTunAs}" />
-                    <ToggleButton
-                        x:Name="togEnableTun"
-                        Margin="{StaticResource Margin4}"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static resx:ResUI.TbEnableTunAs}" />
-                </StackPanel>
-
-                <!-- SaeidN: per-app bypass toggle -->
-                <StackPanel
-                    x:Name="spEnablePerApp"
-                    Width="Auto"
-                    Margin="{StaticResource MarginLeftRight8}"
-                    VerticalAlignment="Center"
-                    DockPanel.Dock="Left"
-                    Orientation="Horizontal">
-                    <TextBlock
-                        Margin="{StaticResource MarginLeftRight8}"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource StatusbarItem}"
-                        Text="Per-App" />
-                    <ToggleButton
-                        x:Name="togEnablePerApp"
-                        Margin="{StaticResource Margin4}"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="Per-App" />
-                    <Button
-                        x:Name="btnPerAppApps"
-                        Margin="{StaticResource Margin4}"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="Per-App apps"
-                        Style="{StaticResource MaterialDesignOutlinedButton}"
-                        ToolTip="Choose which apps bypass the proxy" />
-                    <!-- SaeidN S7: network diagnostics -->
-                    <Button
-                        x:Name="btnDiagnostics"
-                        Margin="{StaticResource Margin4}"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static resx:ResUI.TbDiagnostics}"
-                        Content="{x:Static resx:ResUI.TbDiagnostics}"
-                        Style="{StaticResource MaterialDesignOutlinedButton}"
-                        ToolTip="{x:Static resx:ResUI.TbDiagnosticsHint}" />
-                    <!-- SaeidN S8: smart select + auto-fallback + Iran preset -->
-                    <Button
-                        x:Name="btnSmartSelect"
-                        Margin="{StaticResource Margin4}"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static resx:ResUI.TbSmartSelect}"
-                        Content="{x:Static resx:ResUI.TbSmartSelect}"
-                        Style="{StaticResource MaterialDesignOutlinedButton}"
-                        ToolTip="{x:Static resx:ResUI.TbSmartSelectHint}" />
-                    <TextBlock
-                        Margin="{StaticResource MarginLeftRight8}"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource StatusbarItem}"
-                        Text="{x:Static resx:ResUI.TbSmartAuto}" />
-                    <ToggleButton
-                        x:Name="togSmartAuto"
-                        Margin="{StaticResource Margin4}"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static resx:ResUI.TbSmartAuto}" />
-                    <TextBlock
-                        Margin="{StaticResource MarginLeftRight8}"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource StatusbarItem}"
-                        Text="{x:Static resx:ResUI.TbIranPreset}" />
-                    <ToggleButton
-                        x:Name="togIranPreset"
-                        Margin="{StaticResource Margin4}"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static resx:ResUI.TbIranPreset}"
-                        ToolTip="{x:Static resx:ResUI.TbIranPresetHint}" />
-                </StackPanel>
-
-                <StackPanel
-                    Margin="{StaticResource MarginLeftRight8}"
-                    VerticalAlignment="Center"
-                    DockPanel.Dock="Left"
-                    Orientation="Horizontal">
-                    <ComboBox
-                        x:Name="cmbSystemProxy"
-                        Width="160"
-                        Margin="{StaticResource MarginLeftRight8}"
-                        materialDesign:HintAssist.Hint="{x:Static resx:ResUI.menuSystemproxy}"
-                        AutomationProperties.Name="{x:Static resx:ResUI.menuSystemproxy}"
-                        FontSize="{DynamicResource StdFontSize}"
-                        Style="{StaticResource MaterialDesignFloatingHintComboBox}">
-                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyClear}" />
-                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxySet}" />
-                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyNothing}" />
-                        <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyPac}" />
-                    </ComboBox>
-
-                    <ComboBox
-                        x:Name="cmbRoutings2"
-                        Width="160"
-                        Margin="{StaticResource MarginLeftRight8}"
-                        materialDesign:HintAssist.Hint="{x:Static resx:ResUI.menuRouting}"
-                        AutomationProperties.Name="{x:Static resx:ResUI.menuRouting}"
-                        DisplayMemberPath="Remarks"
-                        FontSize="{DynamicResource StdFontSize}"
-                        Style="{StaticResource MaterialDesignFloatingHintComboBox}" />
-                </StackPanel>
-
-                <StackPanel Margin="{StaticResource MarginLeftRight8}" VerticalAlignment="Center">
+                    Margin="8,0"
+                    VerticalAlignment="Center">
                     <TextBlock x:Name="txtRunningServerDisplay" Style="{StaticResource StatusbarItem}" />
-                    <Border Margin="1" />
                     <TextBlock x:Name="txtRunningInfoDisplay" Style="{StaticResource StatusbarItem}" />
                 </StackPanel>
             </DockPanel>

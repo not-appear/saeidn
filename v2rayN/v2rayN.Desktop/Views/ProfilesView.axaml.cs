@@ -60,6 +60,11 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             this.BindCommand(ViewModel, vm => vm.DeleteSubCmd, v => v.menuSubDelete).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.TogglePinSelectedSubCmd, v => v.btnPinSub).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.CanPinSelectedSub, v => v.btnPinSub.IsEnabled).DisposeWith(disposables);
+            // SaeidN S12: Stop test button, visible only while testing
+            this.BindCommand(ViewModel, vm => vm.StopSpeedtestCmd, v => v.btnStopSpeedtest).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.IsSpeedTesting)
+                .Subscribe(testing => btnStopSpeedtest.IsVisible = testing)
+                .DisposeWith(disposables);
 
             //servers delete
             this.BindCommand(ViewModel, vm => vm.EditServerCmd, v => v.menuEditServer).DisposeWith(disposables);
@@ -266,6 +271,15 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
     //    var colName = ((MyDGTextColumn)colHeader.Column).ExName;
     //    ViewModel?.SortServer(colName);
     //}
+
+    // SaeidN S12: pinned chip click switches group (same path as dropdown).
+    private void PinnedChip_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SubItem sub })
+        {
+            ViewModel?.SelectSubCmd.Execute(sub).Subscribe();
+        }
+    }
 
     // SaeidN: right-click a pinned chip to unpin it.
     private void PinnedChipUnpin_Click(object? sender, RoutedEventArgs e)
