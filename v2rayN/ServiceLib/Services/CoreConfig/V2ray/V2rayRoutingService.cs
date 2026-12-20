@@ -158,6 +158,31 @@ public partial class CoreConfigV2rayService
                 fallbackTag = proxyTag,
             });
         }
+        // S18: a random/roundRobin balancer with a fallbackTag
+        // requires a burstObservatory in Xray 26.x, or the core
+        // refuses to start. Pair it, covering the proxy selector.
+        if (_coreConfig.burstObservatory == null)
+        {
+            _coreConfig.burstObservatory = new BurstObservatory4Ray
+            {
+                subjectSelector = [Global.ProxyTag],
+                pingConfig = new()
+                {
+                    destination = ConfigTextHandler.Config.SpeedTestItem.SpeedPingTestUrl,
+                    interval = "5m",
+                    timeout = "30s",
+                    sampling = 2,
+                }
+            };
+        }
+        else
+        {
+            _coreConfig.burstObservatory.subjectSelector ??= [];
+            if (!_coreConfig.burstObservatory.subjectSelector.Contains(Global.ProxyTag))
+            {
+                _coreConfig.burstObservatory.subjectSelector.Add(Global.ProxyTag);
+            }
+        }
         var localPort = _config.Inbound?.FirstOrDefault(t => t.Protocol == nameof(EInboundProtocol.socks))?.LocalPort
             ?? 10808;
         var apiPort = AetherPorts.Unreserved(
