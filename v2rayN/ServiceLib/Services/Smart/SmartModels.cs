@@ -383,7 +383,7 @@ public static class SmartLogic
     /// preset looked permanently on. Global = all via tunnel except
     /// private/LAN (core self-protection rules are injected separately).
     /// </summary>
-    public const string GlobalRoutingRemarks = "SaeidN سراسری (Global)";
+    public const string GlobalRoutingRemarks = "SaeidN مستقیم (پیش‌فرض)";
 
     public static bool IsGlobalRouting(RoutingItem? item)
         => item?.Remarks == GlobalRoutingRemarks;
@@ -429,7 +429,7 @@ public static class SmartLogic
     public static string RoutingDisplayName(string? remarks) => remarks switch
     {
         "SaeidNG" => "SaeidNG (روتینگ گوشی، ایران مستقیم)",
-        GlobalRoutingRemarks => "SaeidN سراسری (همه از تونل)",
+        GlobalRoutingRemarks => "SaeidN مستقیم (پیش‌فرض، همه از تونل)",
         IranPresetRoutingRemarks => "SaeidN ایران مستقیم (پریست)",
         _ => remarks ?? string.Empty,
     };

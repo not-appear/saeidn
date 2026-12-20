@@ -614,36 +614,26 @@ public partial class StatusBarViewModel : MyReactiveObject
     {
         try
         {
-            // S15: the toggle is the source of truth. ON = Iran-direct
-            // preset routing; OFF = Global routing (everything via
-            // tunnel except private/LAN). A restored SaeidNG routing set
-            // stays available in the dropdown but is never silently
-            // active: both it and the preset are Iran-direct variants,
-            // which is why the preset looked permanently on.
-            if (_config.SmartItem.IranPresetEnabled)
+            // S15 exact behaviour, no new controls: preset ON switches
+            // routing to the SaeidN Iran-direct set; preset OFF switches
+            // to «مستقیم» (default/global, everything via tunnel except
+            // private/LAN). The routing menu stays manually selectable
+            // (e.g. SaeidNG set); a manual choice wins at startup and
+            // only the toggle flag is synced to it. The one inconsistency
+            // repaired here: preset routing active while flag is off
+            // (restored backup) -> switch to «مستقیم».
+            var global = await SmartSelectService.Instance.EnsureGlobalRoutingAsync();
+            var routings = await ConfigDbQuery.RoutingItems() ?? [];
+            var active = routings.FirstOrDefault(t => t.IsActive);
+            if (!_config.SmartItem.IranPresetEnabled && SmartLogic.IsIranPresetRouting(active))
             {
-                var routings = await ConfigDbQuery.RoutingItems() ?? [];
-                var preset = routings.FirstOrDefault(SmartLogic.IsIranPresetRouting);
-                if (preset != null && !preset.IsActive)
-                {
-                    await ConfigDbHandler.SetDefaultRouting(preset);
-                }
-                else if (preset == null)
-                {
-                    _config.SmartItem.IranPresetEnabled = false;
-                    EnableIranPreset = false;
-                    await ConfigTextHandler.SaveConfig();
-                    var global = await SmartSelectService.Instance.EnsureGlobalRoutingAsync();
-                    await ConfigDbHandler.SetDefaultRouting(global);
-                }
+                await ConfigDbHandler.SetDefaultRouting(global);
             }
-            else
+            else if (_config.SmartItem.IranPresetEnabled && !SmartLogic.IsIranPresetRouting(active))
             {
-                var global = await SmartSelectService.Instance.EnsureGlobalRoutingAsync();
-                if (!global.IsActive)
-                {
-                    await ConfigDbHandler.SetDefaultRouting(global);
-                }
+                _config.SmartItem.IranPresetEnabled = false;
+                EnableIranPreset = false;
+                await ConfigTextHandler.SaveConfig();
             }
         }
         catch (Exception ex)
