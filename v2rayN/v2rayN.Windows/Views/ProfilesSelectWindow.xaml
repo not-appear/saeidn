@@ -20,6 +20,17 @@
 
     <Window.Resources>
         <conv:DelayColorConverter x:Key="DelayColorConverter" />
+        <!--  SaeidN S19: active profile is NOT a blue row (that is selection
+              only); it gets a green left bar, a green row number and bold
+              text, so active and selected stay distinguishable, including
+              when the active row is also selected.  -->
+        <Style x:Key="ActiveBoldTextBlock" TargetType="{x:Type TextBlock}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="FontWeight" Value="Bold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <DockPanel Margin="{StaticResource Margin8}">
@@ -126,14 +137,37 @@
                             <EventSetter Event="Click" Handler="LstProfiles_ColumnHeader_Click" />
                         </Style>
 
+                        <!--  S19: themed row header with the green active bar,
+                              same as the main profiles grid  -->
+                        <Style TargetType="DataGridRowHeader">
+                            <Setter Property="Background" Value="{DynamicResource MaterialDesignPaper}" />
+                            <Setter Property="Foreground" Value="{DynamicResource MaterialDesignBody}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignDivider}" />
+                            <Style.Triggers>
+                                <Trigger Property="IsRowSelected" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                                    <Setter Property="Foreground" Value="Black" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                    <Setter Property="BorderBrush" Value="#16A34A" />
+                                    <Setter Property="BorderThickness" Value="5,0,0,0" />
+                                    <Setter Property="Foreground" Value="#16A34A" />
+                                    <Setter Property="FontWeight" Value="Bold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
                         <Style BasedOn="{StaticResource MaterialDesignDataGridCell}" TargetType="DataGridCell">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                    <Setter Property="FontWeight" Value="Bold" />
+                                </DataTrigger>
+                                <Trigger Property="IsSelected" Value="True">
                                     <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
                                     <Setter Property="Foreground" Value="Black" />
                                     <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
-                                </DataTrigger>
+                                </Trigger>
                             </Style.Triggers>
                         </Style>
                     </DataGrid.Resources>
@@ -142,36 +176,43 @@
                             Width="80"
                             Binding="{Binding ConfigType}"
                             ExName="ConfigType"
+                            ElementStyle="{StaticResource ActiveBoldTextBlock}"
                             Header="{x:Static resx:ResUI.LvServiceType}" />
                         <base:MyDGTextColumn
                             Width="200"
                             Binding="{Binding Remarks}"
                             ExName="Remarks"
+                            ElementStyle="{StaticResource ActiveBoldTextBlock}"
                             Header="{x:Static resx:ResUI.LvRemarks}" />
                         <base:MyDGTextColumn
                             Width="200"
                             Binding="{Binding Address}"
                             ExName="Address"
+                            ElementStyle="{StaticResource ActiveBoldTextBlock}"
                             Header="{x:Static resx:ResUI.LvAddress}" />
                         <base:MyDGTextColumn
                             Width="100"
                             Binding="{Binding Port}"
                             ExName="Port"
+                            ElementStyle="{StaticResource ActiveBoldTextBlock}"
                             Header="{x:Static resx:ResUI.LvPort}" />
                         <base:MyDGTextColumn
                             Width="100"
                             Binding="{Binding Network}"
                             ExName="Network"
+                            ElementStyle="{StaticResource ActiveBoldTextBlock}"
                             Header="{x:Static resx:ResUI.LvTransportProtocol}" />
                         <base:MyDGTextColumn
                             Width="100"
                             Binding="{Binding StreamSecurity}"
                             ExName="StreamSecurity"
+                            ElementStyle="{StaticResource ActiveBoldTextBlock}"
                             Header="{x:Static resx:ResUI.LvTLS}" />
                         <base:MyDGTextColumn
                             Width="100"
                             Binding="{Binding SubRemarks}"
                             ExName="SubRemarks"
+                            ElementStyle="{StaticResource ActiveBoldTextBlock}"
                             Header="{x:Static resx:ResUI.LvSubscription}" />
                         <base:MyDGTextColumn
                             Width="100"
@@ -183,6 +224,11 @@
                                 <Style TargetType="{x:Type TextBlock}">
                                     <Setter Property="HorizontalAlignment" Value="Right" />
                                     <Setter Property="Foreground" Value="{Binding Delay, Converter={StaticResource DelayColorConverter}}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter Property="FontWeight" Value="Bold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </base:MyDGTextColumn>
@@ -194,6 +240,11 @@
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="{x:Type TextBlock}">
                                     <Setter Property="HorizontalAlignment" Value="Right" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter Property="FontWeight" Value="Bold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </base:MyDGTextColumn>
