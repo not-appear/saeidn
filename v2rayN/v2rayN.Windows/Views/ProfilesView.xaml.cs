@@ -154,6 +154,21 @@ public partial class ProfilesView
                 interaction.SetOutput(RxVoid.Default);
             }).DisposeWith(disposables);
 
+            // SaeidN S11: smart select / auto-fallback moved the selection;
+            // scroll the winner into view (explicit user-visible switch,
+            // unlike a group change where deep scroll stays limited).
+            ViewModel.ScrollToSelectedInteraction.RegisterHandler(interaction =>
+            {
+                interaction.SetOutput(RxVoid.Default);
+                Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    if (lstProfiles.SelectedItem != null)
+                    {
+                        lstProfiles.ScrollIntoView(lstProfiles.SelectedItem, null);
+                    }
+                }, DispatcherPriority.Background);
+            }).DisposeWith(disposables);
+
             ViewModel.AdjustMainLvColWidthInteraction.RegisterHandler(interaction =>
             {
                 AutofitColumnWidth();
@@ -189,7 +204,7 @@ public partial class ProfilesView
         var stopwatch = Stopwatch.StartNew();
         // SaeidN: ScrollIntoView deep into a 10k-row virtualized grid can
         // force measuring thousands of rows; only scroll for near rows.
-        if (lstProfiles.SelectedIndex is > 0 and < 500)
+        if (lstProfiles.SelectedIndex is >= 0 and < 500)
         {
             lstProfiles.ScrollIntoView(lstProfiles.SelectedItem, null);
         }

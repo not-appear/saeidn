@@ -25,8 +25,17 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
             this.OneWayBind(ViewModel, vm => vm.RunningInfoDisplay, v => v.txtRunningInfoDisplay.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.SpeedProxyDisplay, v => v.txtSpeedProxyDisplay.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.SpeedDirectDisplay, v => v.txtSpeedDirectDisplay.Text).DisposeWith(disposables);
-            // SaeidN: power button (colour/text bound in XAML)
+            // SaeidN: power button. S11: drive the circle colour from
+            // code-behind too, so ON is unmistakably green.
             this.BindCommand(ViewModel, vm => vm.PowerToggleCmd, v => v.btnPower).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.IsCoreRunning)
+                .Subscribe(running =>
+                {
+                    var brush = new SolidColorBrush(Color.Parse(running ? "#16A34A" : "#737373"));
+                    powerCircle.Background = brush;
+                    txtPower.Foreground = brush;
+                })
+                .DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableTun, v => v.togEnableTun.IsChecked).DisposeWith(disposables);
             // SaeidN: per-app bypass toggle
             this.Bind(ViewModel, vm => vm.EnablePerApp, v => v.togEnablePerApp.IsChecked).DisposeWith(disposables);
