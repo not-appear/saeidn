@@ -149,6 +149,20 @@
                 TargetType="{x:Type DataGrid}">
                 <Setter Property="FontSize" Value="{DynamicResource StdFontSize}" />
             </Style>
+            <!--  S16: themed row header for every DataGrid (the default
+                  template renders white in the dark theme)  -->
+            <Style TargetType="{x:Type DataGridRowHeader}">
+                <Setter Property="Background" Value="{DynamicResource MaterialDesignPaper}" />
+                <Setter Property="Foreground" Value="{DynamicResource MaterialDesignBody}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignDivider}" />
+                <Style.Triggers>
+                    <Trigger Property="IsRowSelected" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                        <Setter Property="Foreground" Value="Black" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
             <Style
                 x:Key="DefTextBox"
                 BasedOn="{StaticResource MaterialDesignTextBox}"
