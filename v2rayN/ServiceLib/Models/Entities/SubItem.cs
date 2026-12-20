@@ -91,6 +91,24 @@ public class SubItem : INotifyPropertyChanged
     public int LastProfileCount { get; set; }
 
     // SaeidN: number of servers in this group, filled by the group selector; not stored.
+    // S19: notifies, so a count refreshed in place after a subscription
+    // add/update reaches the dropdown and the top box without a restart
+    // (new subs showed 0 until the app was reopened).
+    private int _serverCount;
+
     [Ignore]
-    public int ServerCount { get; set; }
+    [JsonIgnore]
+    public int ServerCount
+    {
+        get => _serverCount;
+        set
+        {
+            if (_serverCount == value)
+            {
+                return;
+            }
+            _serverCount = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ServerCount)));
+        }
+    }
 }
