@@ -373,6 +373,33 @@ public static class SmartLogic
 
     public const string IranPresetRoutingRemarks = "SaeidN ایران مستقیم (Iran preset)";
 
+    public static bool IsIranPresetRouting(RoutingItem? item)
+        => item?.Remarks == IranPresetRoutingRemarks;
+
+    /// <summary>
+    /// S15: turning the preset off must always leave the preset routing
+    /// set, even when a restored backup has no PreviousRoutingId (the S14
+    /// bug: RemoveIranPreset only switched when a previous id existed, so
+    /// the preset routing stayed active while the toggle showed off).
+    /// Prefer the recorded previous set, then the phone-imported SaeidNG
+    /// set, then any non-preset set.
+    /// </summary>
+    public static RoutingItem? ChooseRoutingAfterIranPresetOff(
+        IReadOnlyList<RoutingItem> routings, string? previousRoutingId)
+    {
+        return routings.FirstOrDefault(t => t.Id == previousRoutingId && !IsIranPresetRouting(t))
+            ?? routings.FirstOrDefault(t => t.Remarks == "SaeidNG")
+            ?? routings.FirstOrDefault(t => !IsIranPresetRouting(t));
+    }
+
+    /// <summary>Clear dropdown label; stored Remarks (backup data) unchanged.</summary>
+    public static string RoutingDisplayName(string? remarks) => remarks switch
+    {
+        "SaeidNG" => "SaeidNG (روتینگ گوشی)",
+        IranPresetRoutingRemarks => "SaeidN ایران مستقیم (پریست)",
+        _ => remarks ?? string.Empty,
+    };
+
     /// <summary>
     /// Curated Iranian banking / government / payment domains. Most are
     /// .ir (already direct by the TLD rule); they are listed explicitly so

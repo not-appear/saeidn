@@ -77,6 +77,10 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial string RunningInfoDisplay { get; set; }
 
+    /// <summary>S15: full active-config text for hover (box truncates).</summary>
+    [Reactive]
+    public partial string RunningInfoToolTipText { get; set; }
+
     [Reactive]
     public partial string SpeedProxyDisplay { get; set; }
 
@@ -205,11 +209,18 @@ public partial class StatusBarViewModel : MyReactiveObject
         EnableIranPreset = _config.SmartItem.IranPresetEnabled;
         this.WhenAnyValue(x => x.EnableIranPreset)
             .SubscribeAsync(async _ => await DoEnableIranPreset());
-        _ = ReconcileIranPresetStateAsync();
+        // S15: reconciliation runs inside Init(), before the routing menu
+        // is refreshed, so the dropdown can never show the preset routing
+        // while the toggle is off (the old fire-and-forget raced Init).
         if (_config.SmartItem.Enabled)
         {
             SmartSelectService.Instance.SetMonitorEnabled(true);
         }
+
+        this.WhenAnyValue(x => x.RunningServerDisplay, x => x.RunningInfoDisplay)
+            .Subscribe(_ => RunningInfoToolTipText =
+                string.Join("\n", new[] { RunningServerDisplay, RunningInfoDisplay }
+                    .Where(t => !string.IsNullOrWhiteSpace(t))));
 
         // SaeidN: power button. Disabled while a start/stop is in flight;
         // the colour follows the real core process, refreshed every second
@@ -300,6 +311,7 @@ public partial class StatusBarViewModel : MyReactiveObject
     private async Task Init()
     {
         await ConfigDbHandler.InitBuiltinRouting();
+        await ReconcileIranPresetStateAsync();
         await RefreshRoutingsMenu();
         await InboundDisplayStatus();
         // The view refreshes its icon on initialization; interaction handlers are not registered yet.
@@ -457,18 +469,41 @@ public partial class StatusBarViewModel : MyReactiveObject
         }
     }
 
+    private bool _refreshingRoutings;
+
     public async Task RefreshRoutingsMenu()
     {
-        var routings = await ConfigDbQuery.RoutingItems();
+        var routings = await ConfigDbQuery.RoutingItems() ?? [];
 
         RoutingItems.ReplaceRange(routings);
 
-        SelectedRouting = routings.FirstOrDefault(t => t.IsActive == true);
+        // S15: programmatic selection must not re-enter
+        // RoutingSelectedChangedAsync (it flipped the preset flag back on
+        // during startup). The toggle is synced from the active routing
+        // here instead, so toggle, dropdown and config always agree.
+        _refreshingRoutings = true;
+        try
+        {
+            SelectedRouting = routings.FirstOrDefault(t => t.IsActive == true);
+            var presetActive = SmartLogic.IsIranPresetRouting(SelectedRouting);
+            if (_config.SmartItem != null && _config.SmartItem.IranPresetEnabled != presetActive)
+            {
+                _config.SmartItem.IranPresetEnabled = presetActive;
+            }
+            if (EnableIranPreset != presetActive)
+            {
+                EnableIranPreset = presetActive;
+            }
+        }
+        finally
+        {
+            _refreshingRoutings = false;
+        }
     }
 
     private async Task RoutingSelectedChangedAsync()
     {
-        if (SelectedRouting == null)
+        if (_refreshingRoutings || SelectedRouting == null)
         {
             return;
         }
@@ -584,12 +619,11 @@ public partial class StatusBarViewModel : MyReactiveObject
             var presetActive = active?.Remarks == SmartLogic.IranPresetRoutingRemarks;
             if (!_config.SmartItem.IranPresetEnabled && presetActive)
             {
-                var previous = routings.FirstOrDefault(t => t.Id == _config.SmartItem.PreviousRoutingId)
-                    ?? routings.FirstOrDefault(t => t.Remarks != SmartLogic.IranPresetRoutingRemarks);
+                var previous = SmartLogic.ChooseRoutingAfterIranPresetOff(
+                    routings, _config.SmartItem.PreviousRoutingId);
                 if (previous != null)
                 {
                     await ConfigDbHandler.SetDefaultRouting(previous);
-                    await RefreshRoutingsMenu();
                 }
             }
             else if (_config.SmartItem.IranPresetEnabled && !presetActive)
