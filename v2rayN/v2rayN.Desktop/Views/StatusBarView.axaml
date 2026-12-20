@@ -74,13 +74,13 @@
     <Grid>
         <!-- SaeidN S12: bottom bar redesign, grouped like the WPF bar:
              connection / tools / options / status, uniform controls. -->
-        <DockPanel Height="52" Margin="4" LastChildFill="True">
+        <DockPanel Height="68" Margin="4" LastChildFill="True">
             <StackPanel Margin="8,0" VerticalAlignment="Center" DockPanel.Dock="Right">
                 <TextBlock x:Name="txtSpeedProxyDisplay" HorizontalAlignment="Right" />
                 <TextBlock x:Name="txtSpeedDirectDisplay" HorizontalAlignment="Right" />
             </StackPanel>
 
-            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
+            <Border Margin="3,4" Padding="10,6" Height="54" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
@@ -112,7 +112,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
+            <Border Margin="3,4" Padding="10,6" Height="54" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
@@ -125,7 +125,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
+            <Border Margin="3,4" Padding="10,6" Height="54" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
@@ -138,14 +138,10 @@
                 </StackPanel>
             </Border>
 
-            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
+            <Border Margin="3,4" Padding="10,6" Height="54" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="txtInboundDisplay" />
-                        <TextBlock x:Name="txtInboundLanDisplay" />
-                    </StackPanel>
                     <ComboBox x:Name="cmbSystemProxy" Width="140" Margin="0,0,8,0" VerticalAlignment="Center"
                               ToolTip.Tip="{x:Static resx:ResUI.menuSystemproxy}">
                         <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyClear}" />
@@ -154,18 +150,24 @@
                         <ComboBoxItem Content="{x:Static resx:ResUI.menuSystemProxyPac}" />
                     </ComboBox>
                     <ComboBox x:Name="cmbRoutings2" Width="140" VerticalAlignment="Center"
-                              DisplayMemberBinding="{Binding Remarks}" ItemsSource="{Binding RoutingItems}"
+                              DisplayMemberBinding="{Binding DisplayRemarks}" ItemsSource="{Binding RoutingItems}"
                               ToolTip.Tip="{x:Static resx:ResUI.menuRouting}" />
                 </StackPanel>
             </Border>
 
             <!-- status: active config, framed like the other sections -->
-            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
+            <Border x:Name="brdRunningInfo" Margin="3,4" Padding="10,6" Height="54" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10">
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="txtRunningServerDisplay" />
-                    <TextBlock x:Name="txtRunningInfoDisplay" />
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="txtInboundDisplay" />
+                        <TextBlock x:Name="txtInboundLanDisplay" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="txtRunningServerDisplay" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="txtRunningInfoDisplay" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </DockPanel>

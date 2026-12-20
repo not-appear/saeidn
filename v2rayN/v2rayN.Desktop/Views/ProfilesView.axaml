@@ -101,6 +101,9 @@
         <Style Selector="PathIcon.filter-icon.active">
             <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
         </Style>
+        <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="#7FB3E8" />
+        </Style>
         <Style Selector="Button.active">
             <Setter Property="Background" Value="#16A34A" />
             <Setter Property="Foreground" Value="White" />
@@ -108,7 +111,7 @@
     </UserControl.Styles>
     <Grid>
         <DockPanel>
-            <WrapPanel Height="44" Margin="2" DockPanel.Dock="Top">
+            <Grid Height="48" Margin="2" DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto">
                 <!--  SaeidN: searchable group selector; one row however many subscriptions exist  -->
                 <AutoCompleteBox
                     x:Name="cmbGroup"
@@ -156,6 +159,7 @@
 
                 <!--  SaeidN: pin/unpin the selected group  -->
                 <Button
+                    Grid.Column="1"
                     x:Name="btnPinSub"
                     Margin="{StaticResource MarginLr4}"
                     VerticalAlignment="Center"
@@ -166,8 +170,9 @@
 
                 <!--  SaeidN: pinned groups stay visible; one row, scrolls if many  -->
                 <ScrollViewer
-                    Height="38"
-                    MaxWidth="560"
+                    Grid.Column="2"
+                    Height="40"
+                    MinWidth="120"
                     Margin="2,0"
                     VerticalAlignment="Center"
                     HorizontalScrollBarVisibility="Auto"
@@ -200,6 +205,7 @@
                     </ItemsControl>
                 </ScrollViewer>
 
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button
                     x:Name="btnStopSpeedtest"
                     Margin="{StaticResource MarginLr4}"
@@ -267,8 +273,8 @@
                     </Button>
 
                 </StackPanel>
-
-            </WrapPanel>
+                </StackPanel>
+            </Grid>
 
             <DataGrid
                 x:Name="lstProfiles"
