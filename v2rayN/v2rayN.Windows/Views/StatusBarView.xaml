@@ -87,8 +87,9 @@
 
                 <!-- connection: power + TUN + Per-App -->
                 <Border
-                    Margin="6,6,3,6"
-                    Padding="8,0"
+                    Margin="3,6"
+                    Padding="10,4"
+                    Height="42"
                     VerticalAlignment="Center"
                     BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
@@ -183,7 +184,8 @@
                 <!-- tools: diagnostics + smart select -->
                 <Border
                     Margin="3,6"
-                    Padding="8,0"
+                    Padding="10,4"
+                    Height="42"
                     VerticalAlignment="Center"
                     BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
@@ -217,7 +219,8 @@
                 <!-- options: auto-fallback + Iran preset -->
                 <Border
                     Margin="3,6"
-                    Padding="8,0"
+                    Padding="10,4"
+                    Height="42"
                     VerticalAlignment="Center"
                     BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
@@ -248,7 +251,8 @@
                 <!-- status: local port + system proxy + routing -->
                 <Border
                     Margin="3,6"
-                    Padding="8,0"
+                    Padding="10,4"
+                    Height="42"
                     VerticalAlignment="Center"
                     BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"
@@ -288,7 +292,8 @@
                 <!-- status: active config, framed like the other sections -->
                 <Border
                     Margin="3,6"
-                    Padding="8,0"
+                    Padding="10,4"
+                    Height="42"
                     VerticalAlignment="Center"
                     BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                     BorderThickness="1"

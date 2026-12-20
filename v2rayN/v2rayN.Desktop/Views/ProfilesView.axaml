@@ -26,7 +26,7 @@
     </UserControl.Styles>
     <Grid>
         <DockPanel>
-            <WrapPanel Margin="2" DockPanel.Dock="Top">
+            <WrapPanel Height="44" Margin="2" DockPanel.Dock="Top">
                 <!--  SaeidN: searchable group selector; one row however many subscriptions exist  -->
                 <AutoCompleteBox
                     x:Name="cmbGroup"
@@ -84,11 +84,13 @@
 
                 <!--  SaeidN: pinned groups stay visible; one row, scrolls if many  -->
                 <ScrollViewer
+                    Height="38"
                     MaxWidth="560"
+                    Margin="2,0"
                     VerticalAlignment="Center"
                     HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="lstPinnedGroup" ItemsSource="{Binding PinnedSubItems}">
+                    <ItemsControl x:Name="lstPinnedGroup" Margin="0,0,8,0" ItemsSource="{Binding PinnedSubItems}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
