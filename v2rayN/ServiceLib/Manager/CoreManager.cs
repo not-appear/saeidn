@@ -259,6 +259,17 @@ public class CoreManager
         {
             return;
         }
+        // SaeidN S17: the Per-App balancer override is in-memory only, so
+        // re-apply the saved state immediately after every core start.
+        // No-op when the generated config carries no balancer/API (TUN
+        // off, empty list, sing-box/mihomo/Concord, unsafe Custom); on
+        // failure the listed apps stay proxy-side, never direct.
+        if (mainContext.IsTunEnabled)
+        {
+            await PerAppHotToggle.ApplyInitialAsync(
+                _config?.PerAppItem?.Enabled == true,
+                Utils.GetBinConfigPath(configFileName));
+        }
         // PattN: Xray's own TUN runs with the main core (IsTunRunning), on the interface its configuration names (TunInterface)
         if (mainContext.IsTunEnabled)
         {
