@@ -80,7 +80,7 @@
                 <TextBlock x:Name="txtSpeedDirectDisplay" HorizontalAlignment="Right" />
             </StackPanel>
 
-            <Border Margin="6,6,3,6" Padding="8,0" VerticalAlignment="Center"
+            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
@@ -112,7 +112,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
@@ -125,7 +125,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
@@ -138,7 +138,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10" DockPanel.Dock="Left">
                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
@@ -160,7 +160,7 @@
             </Border>
 
             <!-- status: active config, framed like the other sections -->
-            <Border Margin="3,6" Padding="8,0" VerticalAlignment="Center"
+            <Border Margin="3,6" Padding="10,4" Height="42" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1"
                     CornerRadius="10">
                 <StackPanel VerticalAlignment="Center">
