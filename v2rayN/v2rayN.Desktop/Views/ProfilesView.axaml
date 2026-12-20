@@ -18,6 +18,12 @@
     <UserControl.Resources>
         <conv:DelayColorConverter x:Key="DelayColorConverter" />
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Button.active">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </UserControl.Styles>
     <Grid>
         <DockPanel>
             <WrapPanel Margin="2" DockPanel.Dock="Top">
@@ -94,8 +100,8 @@
                                     MaxWidth="150"
                                     Margin="2,0"
                                     Padding="10,4"
-                                    Command="{Binding DataContext.SelectSubCmd, ElementName=Root}"
-                                    CommandParameter="{Binding}"
+                                    Classes.active="{Binding IsPinnedActive}"
+                                    Click="PinnedChip_Click"
                                     CornerRadius="12"
                                     ToolTip.Tip="{Binding Remarks}">
                                     <Button.ContextMenu>
@@ -109,6 +115,15 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+
+                <Button
+                    x:Name="btnStopSpeedtest"
+                    Margin="{StaticResource MarginLr4}"
+                    Padding="10,4"
+                    VerticalAlignment="Center"
+                    Content="■ Stop test"
+                    IsVisible="False"
+                    ToolTip.Tip="Stop the running test (partial results are kept)" />
 
                 <StackPanel Orientation="Horizontal">
                     <Button
