@@ -245,4 +245,22 @@ public class DiagnosticsLogicTests
         var (emptyOverall, _) = DiagnosticsLogic.BuildSummary([]);
         await emptyOverall.Should().BeEqualTo(DiagStatus.Info);
     }
+
+    // SaeidN S12: early packet drop classification.
+    [Test]
+    public async Task EarlyDrop_ResetAfterHandshakeWithTrickle_IsResetEarly()
+    {
+        await DiagnosticsLogic.ClassifyEarlyDrop(true, true, 200, false)
+            .Should().BeEqualTo(EarlyDropOutcome.ResetEarly);
+        await DiagnosticsLogic.ClassifyEarlyDrop(true, false, 4096, true)
+            .Should().BeEqualTo(EarlyDropOutcome.Completed);
+        await DiagnosticsLogic.ClassifyEarlyDrop(false, true, 0, false)
+            .Should().BeEqualTo(EarlyDropOutcome.HandshakeFailed);
+        await DiagnosticsLogic.IsEarlyDropSuspected(
+                [EarlyDropOutcome.ResetEarly, EarlyDropOutcome.ResetEarly, EarlyDropOutcome.Completed])
+            .Should().BeTrue();
+        await DiagnosticsLogic.IsEarlyDropSuspected(
+                [EarlyDropOutcome.ResetEarly, EarlyDropOutcome.Completed, EarlyDropOutcome.Completed])
+            .Should().BeFalse();
+    }
 }
