@@ -12,6 +12,7 @@ public class V2rayConfig
     public List<Inbounds4Ray> inbounds { get; set; }
     public List<Outbounds4Ray> outbounds { get; set; }
     public Routing4Ray routing { get; set; }
+    public Api4Ray? api { get; set; } // SaeidN S17: Per-App hot toggle
     public Metrics4Ray? metrics { get; set; }
     public Policy4Ray? policy { get; set; }
     public Stats4Ray? stats { get; set; }
@@ -22,6 +23,15 @@ public class V2rayConfig
 
 public class Stats4Ray
 { }
+
+// SaeidN S17: simplified ApiObject (Xray >= 1.8.12): listen + services,
+// no dokodemo-door inbound or routing rule needed.
+public class Api4Ray
+{
+    public string tag { get; set; }
+    public string listen { get; set; }
+    public List<string> services { get; set; }
+}
 
 public class Metrics4Ray
 {
@@ -271,6 +281,7 @@ public class BalancersItem4Ray
     public List<string>? selector { get; set; }
     public BalancersStrategy4Ray? strategy { get; set; }
     public string? tag { get; set; }
+    public string? fallbackTag { get; set; } // SaeidN S17: Per-App balancer safe default
 }
 
 public class BalancersStrategy4Ray

@@ -76,6 +76,11 @@ public class Global
     public const string DnsTag = "dns-module";
     public const string DirectDnsTag = "direct-dns";
     public const string BalancerTagSuffix = "-balancer";
+    // SaeidN S17: Per-App hot toggle. The process rule points at this
+    // balancer; its override (direct when on, removed when off) is flipped
+    // through Xray's RoutingService API without restarting the core.
+    public const string PerAppBalancerTag = "perapp-balancer";
+    public const string PerAppApiTag = "saeidn-perapp-api";
     // PattN: the inbound the Aether core dials out through, and the outbound its traffic leaves Xray by
     public const string AetherSecondarySocksTag = "secondary-socks";
     public const string AetherExitNodeTag = "exit-node";

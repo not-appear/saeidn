@@ -91,7 +91,13 @@ public class SaeidNTrafficPathTests : CoreConfigV2rayServiceTestsBase
         var perApp = rules.OfType<JsonObject>()
             .Where(t => t["process"] is JsonArray)
             .ToList();
-        await perApp.Any(t => t["outboundTag"]!.GetValue<string>() == Global.DirectTag
+        // S17: the Per-App rule points at the balancer (override flips
+        // direct/proxy without a restart), DNS still to the dns outbound.
+        await perApp.Any(t => t["balancerTag"]?.GetValue<string>() == Global.PerAppBalancerTag
+            && ((JsonArray)t["process"]!).Select(p => p!.GetValue<string>()).Contains("firefox.exe"))
+            .Should().BeTrue();
+        await perApp.Any(t => t["outboundTag"]?.GetValue<string>() == Global.DnsOutboundTag
+            && t["port"]?.GetValue<string>() == "53"
             && ((JsonArray)t["process"]!).Select(p => p!.GetValue<string>()).Contains("firefox.exe"))
             .Should().BeTrue();
 
