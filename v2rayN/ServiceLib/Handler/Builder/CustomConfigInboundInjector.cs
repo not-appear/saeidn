@@ -598,6 +598,40 @@ public static class CustomConfigInboundInjector
                 ["strategy"] = new JsonObject { ["type"] = "random" },
                 ["fallbackTag"] = proxyTag,
             });
+            // S18: Xray 26.x refuses to start a random/roundRobin
+            // balancer that carries a fallbackTag unless a
+            // burstObservatory is present ("balancing strategy random
+            // requires an observatory" — S17 broke core start on
+            // Custom profiles). Pair the balancer with one covering
+            // the fallback outbound; merge into the config's own
+            // burstObservatory when it already has one.
+            if (root["burstObservatory"] is JsonObject burst)
+            {
+                var selectors = burst["subjectSelector"] as JsonArray;
+                if (selectors == null)
+                {
+                    selectors = [];
+                    burst["subjectSelector"] = selectors;
+                }
+                if (!selectors.Any(t => SafeString(t) == proxyTag))
+                {
+                    selectors.Add(proxyTag);
+                }
+            }
+            else
+            {
+                root["burstObservatory"] = new JsonObject
+                {
+                    ["subjectSelector"] = Strings(proxyTag),
+                    ["pingConfig"] = new JsonObject
+                    {
+                        ["destination"] = "https://www.gstatic.com/generate_204",
+                        ["interval"] = "5m",
+                        ["timeout"] = "30s",
+                        ["sampling"] = 2,
+                    },
+                };
+            }
             return true;
         }
         catch (Exception ex)
