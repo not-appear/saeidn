@@ -20,6 +20,13 @@ public sealed class SmartSelectService
     /// <summary>Set by StatusBarViewModel: show a status line.</summary>
     public Action<string>? StatusChanged { get; set; }
 
+    /// <summary>
+    /// SaeidN S11: set by MainWindowViewModel; moves the profiles-grid
+    /// highlight/active marker to the winner (smart select and the
+    /// auto-fallback switch both come through RunSmartSelectAsync).
+    /// </summary>
+    public Func<string, Task>? DefaultServerChangedAsync { get; set; }
+
     private static Config Config => ConfigTextHandler.Config;
     private static SmartItem Smart => Config.SmartItem ??= new SmartItem();
 
@@ -134,6 +141,10 @@ public sealed class SmartSelectService
             }
             await ConfigTextHandler.SetDefaultServerIndex(winnerId);
             await ConfigTextHandler.SaveConfig();
+            if (DefaultServerChangedAsync != null)
+            {
+                await DefaultServerChangedAsync(winnerId);
+            }
             if (Config.GuiItem.CoreEnabled)
             {
                 if (ReloadAsync != null)
@@ -263,9 +274,9 @@ public sealed class SmartSelectService
         }
 
         var current = await ConfigTextHandler.GetDefaultServer();
-        if (current != null && !SmartLogic.IranPresetAppliesTo(current.ConfigType))
+        if (current != null && !SmartLogic.IranPresetAppliesTo(current.ConfigType, current.CoreType))
         {
-            // Honest report: a Custom config keeps its own routing.
+            // Honest report: this Custom shape cannot take the preset.
             Report(ResUI.MsgIranPresetCustom);
         }
         else

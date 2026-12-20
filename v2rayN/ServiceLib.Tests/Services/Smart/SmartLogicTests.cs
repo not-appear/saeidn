@@ -193,9 +193,15 @@ public class SmartLogicTests
     }
 
     [Test]
-    public async Task IranPreset_CustomProfileNotApplied()
+    public async Task IranPreset_AppliesToCustomXrayButNotClashOrSingboxCustom()
     {
-        await SmartLogic.IranPresetAppliesTo(EConfigType.Custom).Should().BeFalse();
+        // S11: Custom (Xray) configs get the preset injected; only
+        // mihomo/Concord/sing-box custom shapes cannot take it.
+        await SmartLogic.IranPresetAppliesTo(EConfigType.Custom).Should().BeTrue();
+        await SmartLogic.IranPresetAppliesTo(EConfigType.Custom, ECoreType.Xray).Should().BeTrue();
+        await SmartLogic.IranPresetAppliesTo(EConfigType.Custom, ECoreType.mihomo).Should().BeFalse();
+        await SmartLogic.IranPresetAppliesTo(EConfigType.Custom, ECoreType.concord).Should().BeFalse();
+        await SmartLogic.IranPresetAppliesTo(EConfigType.Custom, ECoreType.sing_box).Should().BeFalse();
         await SmartLogic.IranPresetAppliesTo(EConfigType.VLESS).Should().BeTrue();
         await SmartLogic.IranPresetAppliesTo(EConfigType.Hysteria2).Should().BeTrue();
     }

@@ -2848,7 +2848,7 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
     <value>پریست ایران خاموش (مسیریابی قبلی برای برگرداندن نبود)</value>
   </data>
   <data name="MsgIranPresetCustom" xml:space="preserve">
-    <value>پریست ایران برای پروفایل‌های معمولی تنظیم شد، ولی پروفایل Custom فعلی مسیریابی خودش را نگه می‌دارد (روی آن اعمال نشد)</value>
+    <value>پریست ایران روشن است، ولی روی پروفایل Custom فعلی (کانفیگ mihomo/Concord/sing-box) اعمال نمی‌شود؛ سایت‌های ایرانی روی آن مستقیم نمی‌روند</value>
   </data>
   <data name="LvMirrorUrl" xml:space="preserve">
     <value>آدرس‌های آینه (جایگزین)</value>

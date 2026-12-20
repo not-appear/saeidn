@@ -432,10 +432,15 @@ public static class SmartLogic
     }
 
     /// <summary>
-    /// For a Custom profile the preset cannot rewrite the user's own
-    /// config; report honestly instead of pretending it applied.
+    /// SaeidN S11: the preset applies to Custom profiles too — the direct
+    /// rules/DNS are injected into the generated copy of an Xray custom
+    /// config (CustomConfigInboundInjector). Only a Custom config that
+    /// runs on mihomo/Concord/sing-box (Clash YAML / sing-box JSON) cannot
+    /// take them; report honestly for that shape instead of pretending.
     /// </summary>
-    public static bool IranPresetAppliesTo(EConfigType type) => type != EConfigType.Custom;
+    public static bool IranPresetAppliesTo(EConfigType type, ECoreType? coreType = null)
+        => type != EConfigType.Custom
+           || coreType is not (ECoreType.mihomo or ECoreType.concord or ECoreType.sing_box);
 
     /// <summary>Iranian resolver for direct (domestic) names: Shecan.</summary>
     public const string IranDirectDns = "178.22.122.100,185.51.200.2";

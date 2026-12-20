@@ -2908,7 +2908,7 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
     <value>Iran preset off (no previous routing to restore)</value>
   </data>
   <data name="MsgIranPresetCustom" xml:space="preserve">
-    <value>Iran preset set for normal profiles, but the current Custom profile keeps its own routing (not applied to it)</value>
+    <value>Iran preset is on, but it cannot be applied to the current Custom profile (mihomo/Concord/sing-box config); Iranian sites will not go direct on it</value>
   </data>
   <data name="LvMirrorUrl" xml:space="preserve">
     <value>Mirror URLs (fallback)</value>
