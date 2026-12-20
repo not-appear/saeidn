@@ -128,7 +128,7 @@ public class ProfilesViewModelSubSelectionTests
     [Test]
     public async Task IsPinnedActive_NotifiesOnChange()
     {
-        var sub = Sub("a", pinned: true);
+        var sub = Sub("a");
         var notified = 0;
         sub.PropertyChanged += (_, e) =>
         {

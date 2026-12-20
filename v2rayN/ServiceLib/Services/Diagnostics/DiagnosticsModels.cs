@@ -81,6 +81,18 @@ public enum UdpOutcome
     Silent,
 }
 
+/// <summary>S12: what happened after a successful TLS handshake when a
+/// small request was sent in pieces — the packet-limit DPI signature is
+/// a reset after only a few packets/bytes, repeatedly.</summary>
+public enum EarlyDropOutcome
+{
+    Completed,
+    ResetEarly,
+    Timeout,
+    HandshakeFailed,
+    OtherError,
+}
+
 public enum DiagFamily
 {
     VlessReality,
@@ -97,6 +109,48 @@ public sealed record DiagEndpoint(DiagFamily Family, string Address, int Port, s
 
 public static class DiagnosticsLogic
 {
+    // ---------- Early packet drop (S12) ----------
+
+    /// <summary>Pure classification: handshake ok, then reset with only a
+    /// trickle received = early drop. A completed read, or a reset after
+    /// substantial data, is not.</summary>
+    public static EarlyDropOutcome ClassifyEarlyDrop(bool handshakeOk, bool reset, int bytesReceived, bool completed)
+    {
+        if (!handshakeOk)
+        {
+            return EarlyDropOutcome.HandshakeFailed;
+        }
+        if (completed)
+        {
+            return EarlyDropOutcome.Completed;
+        }
+        if (reset && bytesReceived < 2048)
+        {
+            return EarlyDropOutcome.ResetEarly;
+        }
+        return reset ? EarlyDropOutcome.OtherError : EarlyDropOutcome.Timeout;
+    }
+
+    /// <summary>Suspected only when most probes reset early — one reset
+    /// can be a flaky server.</summary>
+    public static bool IsEarlyDropSuspected(IReadOnlyCollection<EarlyDropOutcome> outcomes)
+        => outcomes.Count >= 2
+           && outcomes.Count(t => t == EarlyDropOutcome.ResetEarly) * 2 > outcomes.Count;
+
+    public static (DiagStatus Status, string Verdict) DescribeEarlyDrop(EarlyDropOutcome outcome, string host) => outcome switch
+    {
+        EarlyDropOutcome.Completed => (DiagStatus.Ok,
+            $"TLS to {host} carried a full small request/response — no early packet drop seen."),
+        EarlyDropOutcome.ResetEarly => (DiagStatus.Fail,
+            $"Connection to {host} was reset shortly after the TLS handshake, after only a few packets — "
+            + "the signature of packet-limit DPI. Plain ws/tls configs die this way; Reality/XHTTP or UDP families fare better."),
+        EarlyDropOutcome.HandshakeFailed => (DiagStatus.Warn,
+            $"TLS handshake to {host} did not complete, so early drop could not be measured (see TLS checks)."),
+        EarlyDropOutcome.Timeout => (DiagStatus.Warn,
+            $"Connection to {host} stalled after the handshake without completing — possible silent drop."),
+        _ => (DiagStatus.Warn, $"Early-drop probe to {host} was inconclusive."),
+    };
+
     // ---------- DNS ----------
 
     /// <summary>
@@ -444,6 +498,7 @@ public static class DiagGroups
     public const string Core = "Core / proxy / TUN";
     public const string Dns = "DNS";
     public const string Tls = "TLS / DPI";
+    public const string EarlyDrop = "Early packet drop";
     public const string Proxy = "Proxy exit";
 
     public static string Family(DiagFamily family) => $"Protocol: {DiagnosticsLogic.FamilyName(family)}";

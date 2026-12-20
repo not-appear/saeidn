@@ -51,6 +51,11 @@ public class SmartItem
     public bool UdpBlocked { get; set; }
     public DateTime? UdpVerdictUtc { get; set; }
 
+    /// <summary>S12 diagnostics verdict: connections reset after a few
+    /// packets (packet-limit DPI suspicion).</summary>
+    public bool EarlyDropSuspected { get; set; }
+    public DateTime? EarlyDropVerdictUtc { get; set; }
+
     public List<ProfileHealthItem> Health { get; set; } = [];
     public List<NetworkMemoryItem> Networks { get; set; } = [];
 }
@@ -141,6 +146,19 @@ public static class SmartLogic
     public static bool IsUdpProtocol(EConfigType type)
         => type is EConfigType.Hysteria2 or EConfigType.TUIC or EConfigType.WireGuard;
 
+    /// <summary>Plain TCP/TLS families an early-packet-drop DPI kills
+    /// first. Reality/XHTTP remarks exempt a VLESS candidate (camouflaged).</summary>
+    public static bool IsEarlyDropProne(SmartCandidate candidate)
+    {
+        if (candidate.ConfigType is not (EConfigType.VLESS or EConfigType.VMess or EConfigType.Trojan))
+        {
+            return false;
+        }
+        var remarks = candidate.Remarks ?? string.Empty;
+        return !remarks.Contains("reality", StringComparison.OrdinalIgnoreCase)
+               && !remarks.Contains("xhttp", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// Higher is better. Combines the last real delay, success ratio,
     /// recency of the last success, consecutive failures, the S7 UDP
@@ -148,7 +166,7 @@ public static class SmartLogic
     /// around 0 so known-good profiles rank first but unknowns are still
     /// reachable inside the bounded candidate list.
     /// </summary>
-    public static double Score(SmartCandidate candidate, DateTime nowUtc, bool udpBlocked, string? networkPreferredIndexId, string? networkPreferredProtocol)
+    public static double Score(SmartCandidate candidate, DateTime nowUtc, bool udpBlocked, string? networkPreferredIndexId, string? networkPreferredProtocol, bool earlyDropSuspected = false)
     {
         double score = 0;
         var health = candidate.Health;
@@ -196,6 +214,12 @@ public static class SmartLogic
         {
             score -= 80; // S7 verdict: UDP rejected on this network
         }
+        if (earlyDropSuspected && IsEarlyDropProne(candidate))
+        {
+            // S12 verdict: plain TCP/TLS configs die after a few packets
+            // on this network; camouflaged/UDP families rank first.
+            score -= 60;
+        }
         if (networkPreferredIndexId.IsNotEmpty() && candidate.IndexId == networkPreferredIndexId)
         {
             score += 50; // this exact profile worked on this network before
@@ -231,6 +255,9 @@ public static class SmartLogic
         var udpBlocked = smart.UdpBlocked
             && smart.UdpVerdictUtc is { } verdictUtc
             && (nowUtc - verdictUtc).TotalDays < 7;
+        var earlyDrop = smart.EarlyDropSuspected
+            && smart.EarlyDropVerdictUtc is { } earlyDropUtc
+            && (nowUtc - earlyDropUtc).TotalDays < 7;
 
         return profiles
             .Where(p => p.IndexId.IsNotEmpty() && p.IndexId != excludeIndexId)
@@ -241,7 +268,7 @@ public static class SmartLogic
                 p.Remarks ?? string.Empty,
                 storedDelays.TryGetValue(p.IndexId, out var d) ? d : 0,
                 healthById.TryGetValue(p.IndexId, out var h) ? h : null))
-            .OrderByDescending(c => Score(c, nowUtc, udpBlocked, network?.IndexId, network?.Protocol))
+            .OrderByDescending(c => Score(c, nowUtc, udpBlocked, network?.IndexId, network?.Protocol, earlyDrop))
             .ThenBy(c => c.StoredDelayMs > 0 ? c.StoredDelayMs : int.MaxValue)
             .Take(Math.Max(1, max))
             .ToList();
