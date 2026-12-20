@@ -59,10 +59,28 @@ public class LegacyOutboundMigratorTests
     }
 
     [Test]
-    public async Task FlatSettings_AreLeftUnchanged()
+    public async Task FlatSettings_EncryptionNoneAdded()
     {
+        // SaeidN S12: new Xray refuses VLESS without explicit encryption.
         const string config = """{"outbounds":[{"protocol":"vless","settings":{"address":"a.test","port":443,"id":"uuid"}}]}""";
-        await LegacyOutboundMigrator.Migrate(config).Should().BeEqualTo(config);
+        var settings = SettingsOf(LegacyOutboundMigrator.Migrate(config));
+        await settings["encryption"]!.GetValue<string>().Should().BeEqualTo("none");
+        await settings["address"]!.GetValue<string>().Should().BeEqualTo("a.test");
+    }
+
+    [Test]
+    public async Task VlessWsTlsMissingEncryption_GetsNone_RealEncryptionKept()
+    {
+        const string ws = """{"outbounds":[{"protocol":"vless","settings":{"address":"ws.test","port":443,"id":"uuid"},"streamSettings":{"network":"ws","security":"tls","wsSettings":{"path":"/x"}}}]}""";
+        await SettingsOf(LegacyOutboundMigrator.Migrate(ws))["encryption"]!.GetValue<string>()
+            .Should().BeEqualTo("none");
+
+        const string legacy = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"a.test","port":443,"users":[{"id":"uuid"}]}]}}]}""";
+        await SettingsOf(LegacyOutboundMigrator.Migrate(legacy))["encryption"]!.GetValue<string>()
+            .Should().BeEqualTo("none");
+
+        const string real = """{"outbounds":[{"protocol":"vless","settings":{"address":"a.test","port":443,"id":"uuid","encryption":"mlkem768x25519plus.native.0rtt.abc"}}]}""";
+        await LegacyOutboundMigrator.Migrate(real).Should().BeEqualTo(real);
     }
 
     [Test]
