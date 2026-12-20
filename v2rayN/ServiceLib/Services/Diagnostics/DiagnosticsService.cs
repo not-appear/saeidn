@@ -54,6 +54,8 @@ public sealed class DiagnosticsService
         ct.ThrowIfCancellationRequested();
         await RunTlsChecksAsync(Report, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
+        await RunEarlyDropChecksAsync(Report, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
         await RunFamilyChecksAsync(sampleProfiles, Report, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         await RunProxyChecksAsync(Report, ct).ConfigureAwait(false);
@@ -71,6 +73,17 @@ public sealed class DiagnosticsService
                 smart.UdpBlocked = udpResults.All(r => r.Status == DiagStatus.Fail)
                                    && tcpResults.Any(r => r.Status == DiagStatus.Ok);
                 smart.UdpVerdictUtc = DateTime.UtcNow;
+                await ConfigTextHandler.SaveConfig().ConfigureAwait(false);
+            }
+            // SaeidN S12: early-packet-drop verdict feeds smart select
+            // (deprioritize plain ws/tls families on such networks).
+            var earlyDropResults = results.Where(r => r.Group == DiagGroups.EarlyDrop).ToList();
+            if (earlyDropResults.Count > 0)
+            {
+                var smart2 = ConfigTextHandler.Config.SmartItem ??= new SmartItem();
+                smart2.EarlyDropSuspected = earlyDropResults.Count(r => r.Status == DiagStatus.Fail) * 2
+                                            > earlyDropResults.Count;
+                smart2.EarlyDropVerdictUtc = DateTime.UtcNow;
                 await ConfigTextHandler.SaveConfig().ConfigureAwait(false);
             }
         }
@@ -306,6 +319,94 @@ public sealed class DiagnosticsService
             }
         }
         return false;
+    }
+
+    // ---------- Early packet drop (S12) ----------
+
+    private async Task RunEarlyDropChecksAsync(Action<DiagCheckResult> report, CancellationToken ct)
+    {
+        var tasks = ProbeHosts.Select(async host =>
+        {
+            var (outcome, detail) = await ProbeEarlyDropAsync(host, ct).ConfigureAwait(false);
+            var (status, text) = DiagnosticsLogic.DescribeEarlyDrop(outcome, host);
+            var id = outcome == EarlyDropOutcome.ResetEarly ? $"early-drop-{host}" : $"early-{host}";
+            report(new DiagCheckResult(id, DiagGroups.EarlyDrop, $"Early drop {host}:443", status, detail, text));
+        });
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+    }
+
+    /// <summary>Handshake, then send a small HTTP request in several
+    /// pieces and read the reply. Packet-limit DPI lets the handshake
+    /// through, then resets after a handful of packets.</summary>
+    private static async Task<(EarlyDropOutcome Outcome, string Detail)> ProbeEarlyDropAsync(string host, CancellationToken ct)
+    {
+        var received = 0;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TlsTimeout);
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(host, 443, timeout.Token).ConfigureAwait(false);
+            using var ssl = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false);
+            try
+            {
+                await ssl.AuthenticateAsClientAsync(
+                    new SslClientAuthenticationOptions
+                    {
+                        TargetHost = host,
+                        EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                    },
+                    timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                return (EarlyDropOutcome.HandshakeFailed, $"Handshake failed: {ex.GetType().Name}.");
+            }
+
+            var request = Encoding.ASCII.GetBytes(
+                $"GET / HTTP/1.1\r\nHost: {host}\r\nUser-Agent: SaeidN-diagnostics\r\nConnection: close\r\n\r\n");
+            // Six small writes, like a real client trickling packets.
+            var chunk = Math.Max(1, request.Length / 6);
+            for (var offset = 0; offset < request.Length; offset += chunk)
+            {
+                var count = Math.Min(chunk, request.Length - offset);
+                await ssl.WriteAsync(request.AsMemory(offset, count), timeout.Token).ConfigureAwait(false);
+                await ssl.FlushAsync(timeout.Token).ConfigureAwait(false);
+                await Task.Delay(60, timeout.Token).ConfigureAwait(false);
+            }
+
+            var buffer = new byte[4096];
+            while (received < 8192)
+            {
+                var read = await ssl.ReadAsync(buffer, timeout.Token).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+                received += read;
+            }
+            var completed = received >= 512;
+            return (DiagnosticsLogic.ClassifyEarlyDrop(true, false, received, completed),
+                $"Handshake ok, received {received} bytes after a piecemeal request.");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return (DiagnosticsLogic.ClassifyEarlyDrop(true, false, received, false),
+                $"Stalled after handshake, received {received} bytes.");
+        }
+        catch (Exception ex) when (IsReset(ex) || ex is IOException)
+        {
+            return (DiagnosticsLogic.ClassifyEarlyDrop(true, true, received, false),
+                $"Reset after handshake, received {received} bytes before the reset.");
+        }
+        catch (Exception ex)
+        {
+            return (EarlyDropOutcome.OtherError, ex.Message);
+        }
     }
 
     // ---------- Protocol families ----------
