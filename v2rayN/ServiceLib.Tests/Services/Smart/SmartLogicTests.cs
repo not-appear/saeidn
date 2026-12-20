@@ -229,6 +229,37 @@ public class SmartLogicTests
     }
 
     [Test]
+    public async Task IranPresetOff_NoPreviousId_StillLeavesPresetRouting()
+    {
+        // S15 regression: restored backup, preset routing active, no
+        // PreviousRoutingId. Turning off must pick a non-preset set
+        // (the phone-imported SaeidNG set when present).
+        var routings = new List<RoutingItem>
+        {
+            new() { Id = "preset", Remarks = SmartLogic.IranPresetRoutingRemarks, IsActive = true },
+            new() { Id = "global", Remarks = "V4-全局(Global)" },
+            new() { Id = "phone", Remarks = "SaeidNG" },
+        };
+        var chosen = SmartLogic.ChooseRoutingAfterIranPresetOff(routings, null);
+        await chosen!.Id.Should().BeEqualTo("phone");
+        await SmartLogic.IsIranPresetRouting(chosen).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task IranPresetOff_PreviousIdWins_AndDisplayNamesClear()
+    {
+        var routings = new List<RoutingItem>
+        {
+            new() { Id = "preset", Remarks = SmartLogic.IranPresetRoutingRemarks },
+            new() { Id = "prev", Remarks = "mine" },
+            new() { Id = "phone", Remarks = "SaeidNG" },
+        };
+        await SmartLogic.ChooseRoutingAfterIranPresetOff(routings, "prev")!.Id.Should().BeEqualTo("prev");
+        await SmartLogic.RoutingDisplayName("SaeidNG").Should().BeEqualTo("SaeidNG (روتینگ گوشی)");
+        await new RoutingItem { Remarks = "SaeidNG" }.DisplayRemarks.Should().BeEqualTo("SaeidNG (روتینگ گوشی)");
+    }
+
+    [Test]
     public async Task SmartItem_DefaultsOff()
     {
         var smart = new SmartItem();
