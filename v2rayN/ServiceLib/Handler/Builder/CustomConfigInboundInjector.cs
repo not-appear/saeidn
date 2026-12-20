@@ -157,6 +157,16 @@ public static class CustomConfigInboundInjector
                     settings["autoSystemWfpBlockLeak"] = new JsonArray("dns", "misconfigtun");
                     changed = true;
                 }
+                // SaeidN S13: Xray refuses to build the TUN inbound when
+                // autoSystemWfpBlockLeak is set but the TUN settings carry
+                // no "dns" list ("... needs dns to be set") — S12 added the
+                // WFP block without it and TUN stopped starting on Custom
+                // profiles. Mirror the sample TUN inbound's DNS servers.
+                if (settings["dns"] is not JsonArray { Count: > 0 })
+                {
+                    settings["dns"] = new JsonArray("8.8.8.8", "8.8.4.4");
+                    changed = true;
+                }
                 changed |= SetIfMissing(settings, "autoOutboundsInterface", "auto");
                 // SaeidN S12: cap an oversized phone MTU (9000 jumbo from the
                 // Android template fragments/black-holes on Iranian links,

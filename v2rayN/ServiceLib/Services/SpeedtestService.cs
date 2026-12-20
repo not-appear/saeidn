@@ -9,6 +9,28 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
     private readonly Func<SpeedTestResult, Task>? _updateFunc = updateFunc;
     private readonly Lock _runLock = new();
     private readonly List<CancellationTokenSource> _runCtsList = [];
+    // SaeidN S13: test cores currently running, so Stop kills them at
+    // once instead of waiting for in-flight pings to time out.
+    private readonly ConcurrentDictionary<ProcessService, byte> _activeCores = new();
+
+    private ProcessService? TrackCore(ProcessService? processService)
+    {
+        if (processService != null)
+        {
+            _activeCores.TryAdd(processService, 0);
+        }
+        return processService;
+    }
+
+    private async Task StopCoreAsync(ProcessService? processService)
+    {
+        if (processService == null)
+        {
+            return;
+        }
+        _activeCores.TryRemove(processService, out _);
+        await processService.StopAsync();
+    }
     private readonly int _speedTestPageSize = config.SpeedTestItem.SpeedTestPageSize ?? Global.SpeedTestPageSize;
     private readonly TimeSpan _delayInterval = TimeSpan.FromSeconds(config.SpeedTestItem.SpeedTestDelayInterval ?? 1);
 
@@ -51,6 +73,11 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             {
                 // Ignored
             }
+        }
+
+        foreach (var core in _activeCores.Keys)
+        {
+            _ = StopCoreAsync(core);
         }
 
         if (counter > 0)
@@ -279,7 +306,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
                     completedIds.TryAdd(it.IndexId, 0);
                     return;
                 }
-                processService = await CoreManager.Instance.LoadCoreConfigSpeedtestCustom(it);
+                processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtestCustom(it));
                 if (processService is null)
                 {
                     await UpdateFunc(it.IndexId, ResUI.FailedToRunCore);
@@ -321,10 +348,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             }
             finally
             {
-                if (processService != null)
-                {
-                    await processService.StopAsync();
-                }
+                await StopCoreAsync(processService);
             }
         });
     }
@@ -457,7 +481,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         ProcessService processService = null;
         try
         {
-            processService = await CoreManager.Instance.LoadCoreConfigSpeedtest(selecteds);
+            processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtest(selecteds));
             if (processService is null)
             {
                 return false;
@@ -503,10 +527,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         }
         finally
         {
-            if (processService != null)
-            {
-                await processService?.StopAsync();
-            }
+            await StopCoreAsync(processService);
         }
         return true;
     }
@@ -552,7 +573,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         ProcessService processService = null;
         try
         {
-            processService = await CoreManager.Instance.LoadCoreConfigSpeedtest(selecteds);
+            processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtest(selecteds));
             if (processService is null)
             {
                 return false;
@@ -598,10 +619,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         }
         finally
         {
-            if (processService != null)
-            {
-                await processService?.StopAsync();
-            }
+            await StopCoreAsync(processService);
         }
         return true;
     }
@@ -623,7 +641,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             ProcessService processService = null;
             try
             {
-                processService = await CoreManager.Instance.LoadCoreConfigSpeedtest(it);
+                processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtest(it));
                 if (processService is null)
                 {
                     await UpdateFunc(it.IndexId, "", ResUI.FailedToRunCore);
@@ -655,10 +673,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             }
             finally
             {
-                if (processService != null)
-                {
-                    await processService.StopAsync();
-                }
+                await StopCoreAsync(processService);
             }
         });
     }

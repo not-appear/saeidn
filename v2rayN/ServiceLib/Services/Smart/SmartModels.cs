@@ -423,7 +423,7 @@ public static class SmartLogic
             new RulesItem
             {
                 OutboundTag = "direct",
-                Ip = ["geoip:private"],
+                Ip = ["geoip:private", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
                 Enabled = true,
                 Remarks = "SaeidN Iran preset: private/LAN IPs direct",
             },
