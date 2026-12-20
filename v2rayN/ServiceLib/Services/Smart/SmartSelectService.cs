@@ -285,13 +285,32 @@ public sealed class SmartSelectService
         }
     }
 
-    public async Task RemoveIranPresetAsync()
+    /// <summary>S15: create the Global (preset-off) routing set if absent.</summary>
+    public async Task<RoutingItem> EnsureGlobalRoutingAsync()
     {
         var routings = await ConfigDbQuery.RoutingItems() ?? [];
-        // S15: always leave the preset routing set. A restored backup may
-        // have no PreviousRoutingId; S14 then left the preset active while
-        // the toggle showed off, so it looked permanently on.
-        var previous = SmartLogic.ChooseRoutingAfterIranPresetOff(routings, Smart.PreviousRoutingId);
+        var global = routings.FirstOrDefault(SmartLogic.IsGlobalRouting);
+        if (global == null)
+        {
+            global = new RoutingItem
+            {
+                Remarks = SmartLogic.GlobalRoutingRemarks,
+                Url = string.Empty,
+                Sort = (routings.Count == 0 ? 0 : routings.Max(t => t.Sort)) + 1,
+                RuleVersion = RoutingItem.CurrentRuleVersion,
+            };
+            await ConfigDbHandler.AddBatchRoutingRules(
+                global, JsonUtils.Serialize(SmartLogic.BuildGlobalRules(), false));
+        }
+        return global;
+    }
+
+    public async Task RemoveIranPresetAsync()
+    {
+        // S15: preset OFF = Global routing, always. A restored backup may
+        // have no PreviousRoutingId (S14 left the preset active), and the
+        // phone SaeidNG set is Iran-direct too, so neither is an off-state.
+        var previous = await EnsureGlobalRoutingAsync();
         if (previous != null)
         {
             await ConfigDbHandler.SetDefaultRouting(previous);
