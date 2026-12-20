@@ -20,6 +20,20 @@
     <Window.Resources>
         <conv:DelayColorConverter x:Key="DelayColorConverter" />
     </Window.Resources>
+    <Window.Styles>
+        <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="#7FB3E8" />
+        </Style>
+        <!--  SaeidN S19: blue is selection only; the active profile gets a
+              green left bar, a green Active pill and bold text, visible
+              also when the active row is the selected (blue) one.  -->
+        <Style Selector="TextBlock.active">
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="Border.activeBar.active">
+            <Setter Property="Background" Value="#16A34A" />
+        </Style>
+    </Window.Styles>
 
     <DockPanel Margin="{StaticResource Margin8}">
         <StackPanel
@@ -111,16 +125,58 @@
                         <KeyBinding Command="{Binding SelectFinish}" Gesture="Enter" />
                     </DataGrid.KeyBindings>
                     <DataGrid.Columns>
-                        <DataGridTextColumn
+                        <DataGridTemplateColumn
                             Width="80"
-                            Binding="{Binding ConfigType}"
                             Header="{x:Static resx:ResUI.LvServiceType}"
-                            Tag="ConfigType" />
-                        <DataGridTextColumn
+                            IsReadOnly="True"
+                            SortMemberPath="ConfigType"
+                            Tag="ConfigType">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Border
+                                            Width="4"
+                                            Classes="activeBar"
+                                            Classes.active="{Binding IsActive}" />
+                                        <TextBlock
+                                            Margin="8,0"
+                                            VerticalAlignment="Center"
+                                            Classes.active="{Binding IsActive}"
+                                            Text="{Binding ConfigType}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn
                             Width="200"
-                            Binding="{Binding Remarks}"
                             Header="{x:Static resx:ResUI.LvRemarks}"
-                            Tag="Remarks" />
+                            IsReadOnly="True"
+                            SortMemberPath="Remarks"
+                            Tag="Remarks">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="{StaticResource MarginLr8}" Orientation="Horizontal">
+                                        <Border
+                                            Margin="{StaticResource MarginLr4}"
+                                            Padding="6,2"
+                                            VerticalAlignment="Center"
+                                            Background="#16A34A"
+                                            CornerRadius="4"
+                                            IsVisible="{Binding IsActive}">
+                                            <TextBlock
+                                                FontWeight="Bold"
+                                                Foreground="White"
+                                                Text="{x:Static resx:ResUI.TipActiveServer}" />
+                                        </Border>
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Classes.active="{Binding IsActive}"
+                                            Text="{Binding Remarks}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn
                             Width="200"
                             Binding="{Binding Address}"
