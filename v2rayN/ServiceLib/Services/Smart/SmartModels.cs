@@ -377,6 +377,36 @@ public static class SmartLogic
         => item?.Remarks == IranPresetRoutingRemarks;
 
     /// <summary>
+    /// S15: the preset-off state. Both pre-existing sets Saeid had (the
+    /// Iran preset and the phone-imported SaeidNG routing) are Iran-direct
+    /// variants, so there was no "everything via tunnel" state and the
+    /// preset looked permanently on. Global = all via tunnel except
+    /// private/LAN (core self-protection rules are injected separately).
+    /// </summary>
+    public const string GlobalRoutingRemarks = "SaeidN سراسری (Global)";
+
+    public static bool IsGlobalRouting(RoutingItem? item)
+        => item?.Remarks == GlobalRoutingRemarks;
+
+    public static List<RulesItem> BuildGlobalRules() =>
+    [
+        new RulesItem
+        {
+            OutboundTag = "direct",
+            Ip = ["geoip:private", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
+            Enabled = true,
+            Remarks = "SaeidN Global: private/LAN IPs direct, everything else via tunnel",
+        },
+        new RulesItem
+        {
+            OutboundTag = "direct",
+            Domain = ["geosite:private"],
+            Enabled = true,
+            Remarks = "SaeidN Global: private domains direct",
+        },
+    ];
+
+    /// <summary>
     /// S15: turning the preset off must always leave the preset routing
     /// set, even when a restored backup has no PreviousRoutingId (the S14
     /// bug: RemoveIranPreset only switched when a previous id existed, so
@@ -387,15 +417,19 @@ public static class SmartLogic
     public static RoutingItem? ChooseRoutingAfterIranPresetOff(
         IReadOnlyList<RoutingItem> routings, string? previousRoutingId)
     {
-        return routings.FirstOrDefault(t => t.Id == previousRoutingId && !IsIranPresetRouting(t))
-            ?? routings.FirstOrDefault(t => t.Remarks == "SaeidNG")
+        // Preset OFF means Global. The recorded previous set is only a
+        // fallback for data that predates the Global set; SaeidNG (also
+        // Iran-direct) must never become the silent off-state.
+        return routings.FirstOrDefault(IsGlobalRouting)
+            ?? routings.FirstOrDefault(t => t.Id == previousRoutingId && !IsIranPresetRouting(t))
             ?? routings.FirstOrDefault(t => !IsIranPresetRouting(t));
     }
 
     /// <summary>Clear dropdown label; stored Remarks (backup data) unchanged.</summary>
     public static string RoutingDisplayName(string? remarks) => remarks switch
     {
-        "SaeidNG" => "SaeidNG (روتینگ گوشی)",
+        "SaeidNG" => "SaeidNG (روتینگ گوشی، ایران مستقیم)",
+        GlobalRoutingRemarks => "SaeidN سراسری (همه از تونل)",
         IranPresetRoutingRemarks => "SaeidN ایران مستقیم (پریست)",
         _ => remarks ?? string.Empty,
     };
