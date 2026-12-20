@@ -241,7 +241,9 @@ public class SmartLogicTests
             new() { Id = "phone", Remarks = "SaeidNG" },
         };
         var chosen = SmartLogic.ChooseRoutingAfterIranPresetOff(routings, null);
-        await chosen!.Id.Should().BeEqualTo("phone");
+        // No Global set in this synthetic data: any non-preset fallback,
+        // but runtime creates Global first (see Global test below).
+        await chosen!.Id.Should().NotBeEqualTo("preset");
         await SmartLogic.IsIranPresetRouting(chosen).Should().BeFalse();
     }
 
@@ -255,8 +257,25 @@ public class SmartLogicTests
             new() { Id = "phone", Remarks = "SaeidNG" },
         };
         await SmartLogic.ChooseRoutingAfterIranPresetOff(routings, "prev")!.Id.Should().BeEqualTo("prev");
-        await SmartLogic.RoutingDisplayName("SaeidNG").Should().BeEqualTo("SaeidNG (روتینگ گوشی)");
-        await new RoutingItem { Remarks = "SaeidNG" }.DisplayRemarks.Should().BeEqualTo("SaeidNG (روتینگ گوشی)");
+        await SmartLogic.RoutingDisplayName("SaeidNG").Should().BeEqualTo("SaeidNG (روتینگ گوشی، ایران مستقیم)");
+        await new RoutingItem { Remarks = "SaeidNG" }.DisplayRemarks.Should().BeEqualTo("SaeidNG (روتینگ گوشی، ایران مستقیم)");
+    }
+
+    [Test]
+    public async Task IranPresetOff_GlobalWinsOverSaeidNgAndPrevious()
+    {
+        // S15: both preset and SaeidNG are Iran-direct; OFF must be Global.
+        var routings = new List<RoutingItem>
+        {
+            new() { Id = "preset", Remarks = SmartLogic.IranPresetRoutingRemarks, IsActive = true },
+            new() { Id = "phone", Remarks = "SaeidNG" },
+            new() { Id = "global", Remarks = SmartLogic.GlobalRoutingRemarks },
+        };
+        await SmartLogic.ChooseRoutingAfterIranPresetOff(routings, "phone")!.Id.Should().BeEqualTo("global");
+        var rules = SmartLogic.BuildGlobalRules();
+        await rules.All(r => r.OutboundTag == "direct").Should().BeTrue();
+        await rules.SelectMany(r => r.Ip ?? []).Should().Contain("192.168.0.0/16");
+        await rules.SelectMany(r => r.Domain ?? []).Should().NotContain("domain:ir");
     }
 
     [Test]
