@@ -149,7 +149,10 @@ public partial class CoreConfigV2rayService
                         outboundSettings.port = _node.Port;
                         outboundSettings.id = _node.Password;
                         outboundSettings.email = Global.UserEMail;
-                        outboundSettings.encryption = protocolExtra.VlessEncryption;
+                        // SaeidN S12: new Xray refuses VLESS without an
+                        // explicit encryption; subs imported without the
+                        // parameter must still start (delay test included).
+                        outboundSettings.encryption = protocolExtra.VlessEncryption.NullIfEmpty() ?? Global.None;
 
                         if (protocolExtra.Flow.IsNullOrEmpty())
                         {

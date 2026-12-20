@@ -69,7 +69,17 @@ public static class LegacyOutboundMigrator
         }
         if (VnextProtocols.Contains(protocol))
         {
-            return FlattenVnext(settings);
+            var changed = FlattenVnext(settings);
+            // SaeidN S12: new Xray requires an explicit encryption on
+            // VLESS users ("VLESS users: please add/set encryption:none")
+            // and refuses to start without it — a whole ws/tls sub failed
+            // its delay test this way. Default it in flat and users[]
+            // shapes; never overwrite a real encryption value.
+            if (string.Equals(protocol, "vless", StringComparison.OrdinalIgnoreCase))
+            {
+                changed |= EnsureVlessEncryption(settings);
+            }
+            return changed;
         }
         if (ServersProtocols.Contains(protocol))
         {
@@ -103,6 +113,32 @@ public static class LegacyOutboundMigrator
         }
         settings.Remove("vnext");
         return true;
+    }
+
+    private static bool EnsureVlessEncryption(JsonObject settings)
+    {
+        var changed = false;
+        if (settings["encryption"] is not JsonValue value
+            || !value.TryGetValue<string>(out var encryption)
+            || string.IsNullOrEmpty(encryption))
+        {
+            settings["encryption"] = "none";
+            changed = true;
+        }
+        if (settings["users"] is JsonArray users)
+        {
+            foreach (var user in users.OfType<JsonObject>())
+            {
+                if (user["encryption"] is not JsonValue userValue
+                    || !userValue.TryGetValue<string>(out var userEncryption)
+                    || string.IsNullOrEmpty(userEncryption))
+                {
+                    user["encryption"] = "none";
+                    changed = true;
+                }
+            }
+        }
+        return changed;
     }
 
     private static bool FlattenServers(JsonObject settings)
