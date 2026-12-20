@@ -18,6 +18,17 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
         <conv:DelayColorConverter x:Key="DelayColorConverter" />
+        <!--  SaeidN S19: active profile is NOT a blue row (that is selection
+              only); it gets a green left bar, a green row number and bold
+              text, so active and selected stay distinguishable, including
+              when the active row is also selected.  -->
+        <Style x:Key="ActiveBoldTextBlock" TargetType="{x:Type TextBlock}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="FontWeight" Value="Bold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
     <Grid>
         <DockPanel>
@@ -407,12 +418,7 @@
                 <DataGrid.Resources>
                     <Style BasedOn="{StaticResource MaterialDesignDataGridRow}" TargetType="DataGridRow">
                         <EventSetter Event="MouseDoubleClick" Handler="LstProfiles_MouseDoubleClick" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
-                                <Setter Property="Foreground" Value="Black" />
-                            </DataTrigger>
-                        </Style.Triggers>
+                        <!--  S19: no active-row background; blue is selection only  -->
                     </Style>
                     <!--  S16: themed row header; without these setters the
                           default template renders white in the dark theme  -->
@@ -426,10 +432,14 @@
                                 <Setter Property="Foreground" Value="Black" />
                                 <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
                             </Trigger>
+                            <!--  S19: green left bar + green number mark the active
+                                  profile; listed after IsRowSelected so the bar and
+                                  number stay green on the blue selected row too  -->
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
-                                <Setter Property="Foreground" Value="Black" />
-                                <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                                <Setter Property="BorderBrush" Value="#16A34A" />
+                                <Setter Property="BorderThickness" Value="5,0,0,0" />
+                                <Setter Property="Foreground" Value="#16A34A" />
+                                <Setter Property="FontWeight" Value="Bold" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -440,10 +450,10 @@
                     <Style BasedOn="{StaticResource MaterialDesignDataGridCell}" TargetType="DataGridCell">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         <Style.Triggers>
+                            <!--  S19: active cells are bold only; the blue fill below
+                                  belongs to selection alone (edge to edge, S15/S16)  -->
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
-                                <Setter Property="Foreground" Value="Black" />
-                                <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                                <Setter Property="FontWeight" Value="Bold" />
                             </DataTrigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
@@ -458,36 +468,43 @@
                         Width="80"
                         Binding="{Binding ConfigType}"
                         ExName="ConfigType"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvServiceType}" />
                     <base:MyDGTextColumn
                         Width="150"
                         Binding="{Binding Remarks}"
                         ExName="Remarks"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvRemarks}" />
                     <base:MyDGTextColumn
                         Width="120"
                         Binding="{Binding Address}"
                         ExName="Address"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvAddress}" />
                     <base:MyDGTextColumn
                         Width="60"
                         Binding="{Binding Port}"
                         ExName="Port"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvPort}" />
                     <base:MyDGTextColumn
                         Width="100"
                         Binding="{Binding Network}"
                         ExName="Network"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvTransportProtocol}" />
                     <base:MyDGTextColumn
                         Width="100"
                         Binding="{Binding StreamSecurity}"
                         ExName="StreamSecurity"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvTLS}" />
                     <base:MyDGTextColumn
                         Width="100"
                         Binding="{Binding SubRemarks}"
                         ExName="SubRemarks"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvSubscription}" />
                     <base:MyDGTextColumn
                         Width="100"
@@ -499,6 +516,11 @@
                             <Style TargetType="{x:Type TextBlock}">
                                 <Setter Property="HorizontalAlignment" Value="Right" />
                                 <Setter Property="Foreground" Value="{Binding Delay, Converter={StaticResource DelayColorConverter}}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </base:MyDGTextColumn>
@@ -510,6 +532,11 @@
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="{x:Type TextBlock}">
                                 <Setter Property="HorizontalAlignment" Value="Right" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </base:MyDGTextColumn>
@@ -519,6 +546,7 @@
                         Width="100"
                         Binding="{Binding TodayUp}"
                         ExName="TodayUp"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvTodayUploadDataAmount}" />
 
                     <base:MyDGTextColumn
@@ -526,6 +554,7 @@
                         Width="100"
                         Binding="{Binding IpInfo}"
                         ExName="IpInfo"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvTestIpInfo}" />
 
                     <base:MyDGTextColumn
@@ -533,34 +562,28 @@
                         Width="100"
                         Binding="{Binding TodayDown}"
                         ExName="TodayDown"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvTodayDownloadDataAmount}" />
                     <base:MyDGTextColumn
                         x:Name="colTotalUp"
                         Width="100"
                         Binding="{Binding TotalUp}"
                         ExName="TotalUp"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvTotalUploadDataAmount}" />
                     <base:MyDGTextColumn
                         x:Name="colTotalDown"
                         Width="100"
                         Binding="{Binding TotalDown}"
                         ExName="TotalDown"
+                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
                         Header="{x:Static resx:ResUI.LvTotalDownloadDataAmount}" />
-                    <!-- S15: filler so active-row colour reaches the right edge -->
+                    <!-- S15 filler, S19: no active paint here; the cell selection
+                         style still fills it blue edge to edge when selected -->
                     <DataGridTemplateColumn Width="*" Header="" IsReadOnly="True">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border>
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                </Border>
+                                <Border />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
