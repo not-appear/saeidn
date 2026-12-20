@@ -21,7 +21,7 @@
     </UserControl.Resources>
     <Grid>
         <DockPanel>
-            <WrapPanel Margin="{StaticResource Margin4}" DockPanel.Dock="Top">
+            <WrapPanel Height="44" Margin="{StaticResource Margin4}" DockPanel.Dock="Top">
                 <!--  SaeidN: searchable group selector; one row however many subscriptions exist  -->
                 <ComboBox
                     x:Name="cmbGroup"
@@ -96,11 +96,12 @@
 
                 <!--  SaeidN: pinned groups stay visible; one row, scrolls if many  -->
                 <ScrollViewer
-                    MaxWidth="560"
+                    Height="38"
+                    Margin="2,0"
                     VerticalAlignment="Center"
                     HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="lstPinnedGroup">
+                    <ItemsControl x:Name="lstPinnedGroup" Margin="0,0,8,0">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
@@ -226,6 +227,7 @@
                 EnableColumnVirtualization="True"
                 EnableRowVirtualization="True"
                 RowHeight="32"
+                SelectionUnit="FullRow"
                 VirtualizingPanel.IsVirtualizing="True"
                 VirtualizingPanel.ScrollUnit="Pixel"
                 VirtualizingPanel.VirtualizationMode="Recycling"
@@ -395,6 +397,12 @@
                 <DataGrid.Resources>
                     <Style BasedOn="{StaticResource MaterialDesignDataGridRow}" TargetType="DataGridRow">
                         <EventSetter Event="MouseDoubleClick" Handler="LstProfiles_MouseDoubleClick" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                                <Setter Property="Foreground" Value="Black" />
+                            </DataTrigger>
+                        </Style.Triggers>
                     </Style>
                     <Style BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}" TargetType="DataGridColumnHeader">
                         <EventSetter Event="Click" Handler="LstProfiles_ColumnHeader_Click" />

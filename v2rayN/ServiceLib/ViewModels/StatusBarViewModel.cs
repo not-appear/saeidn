@@ -205,6 +205,7 @@ public partial class StatusBarViewModel : MyReactiveObject
         EnableIranPreset = _config.SmartItem.IranPresetEnabled;
         this.WhenAnyValue(x => x.EnableIranPreset)
             .SubscribeAsync(async _ => await DoEnableIranPreset());
+        _ = ReconcileIranPresetStateAsync();
         if (_config.SmartItem.Enabled)
         {
             SmartSelectService.Instance.SetMonitorEnabled(true);
@@ -480,6 +481,14 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         if (await ConfigDbHandler.SetDefaultRouting(item) == 0)
         {
+            // S14: keep Iran preset toggle/label in sync with routing choice
+            var presetChosen = item.Remarks == SmartLogic.IranPresetRoutingRemarks;
+            if (_config.SmartItem.IranPresetEnabled != presetChosen)
+            {
+                _config.SmartItem.IranPresetEnabled = presetChosen;
+                EnableIranPreset = presetChosen;
+                await ConfigTextHandler.SaveConfig();
+            }
             NoticeManager.Instance.SendMessageEx(ResUI.TipChangeRouting);
             ReloadRequested.Publish();
             await DispatcherRefreshIconInteraction.HandleSafe(RxVoid.Default);
@@ -561,6 +570,41 @@ public partial class StatusBarViewModel : MyReactiveObject
     }
 
     // SaeidN S8: one-click Iran preset, reversible
+    // SaeidN S14: Iran preset must never look active by default. A restored
+    // backup can carry the preset routing set as active (or a stale flag)
+    // without the user pressing the toggle in this install. Reconcile once
+    // at startup: flag and active routing must agree, and a preset routing
+    // that arrived via restore with the flag off is switched back.
+    private async Task ReconcileIranPresetStateAsync()
+    {
+        try
+        {
+            var routings = await ConfigDbQuery.RoutingItems() ?? [];
+            var active = routings.FirstOrDefault(t => t.IsActive);
+            var presetActive = active?.Remarks == SmartLogic.IranPresetRoutingRemarks;
+            if (!_config.SmartItem.IranPresetEnabled && presetActive)
+            {
+                var previous = routings.FirstOrDefault(t => t.Id == _config.SmartItem.PreviousRoutingId)
+                    ?? routings.FirstOrDefault(t => t.Remarks != SmartLogic.IranPresetRoutingRemarks);
+                if (previous != null)
+                {
+                    await ConfigDbHandler.SetDefaultRouting(previous);
+                    await RefreshRoutingsMenu();
+                }
+            }
+            else if (_config.SmartItem.IranPresetEnabled && !presetActive)
+            {
+                _config.SmartItem.IranPresetEnabled = false;
+                EnableIranPreset = false;
+                await ConfigTextHandler.SaveConfig();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("ReconcileIranPresetState", ex);
+        }
+    }
+
     private async Task DoEnableIranPreset()
     {
         _config.SmartItem ??= new SmartItem();
