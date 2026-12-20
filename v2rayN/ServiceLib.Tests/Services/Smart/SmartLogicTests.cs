@@ -184,6 +184,13 @@ public class SmartLogicTests
         await domains.Contains("domain:bankmellat.ir").Should().BeTrue();
         await ips.Contains("geoip:ir").Should().BeTrue();
         await ips.Contains("geoip:private").Should().BeTrue();
+        // S13: explicit private CIDRs too, so a company LAN address
+        // (192.168.1.9) bypasses the tunnel even if geoip.dat is stale.
+        await ips.Contains("10.0.0.0/8").Should().BeTrue();
+        await ips.Contains("172.16.0.0/12").Should().BeTrue();
+        await ips.Contains("192.168.0.0/16").Should().BeTrue();
+        // Private/LAN rule comes first, before any proxy fall-through.
+        await rules[0].Ip!.Contains("192.168.0.0/16").Should().BeTrue();
         // No catch-all: a port rule would shadow geoip:ir (PattN lesson).
         await rules.Any(r => r.Port.IsNotEmpty()).Should().BeFalse();
         await rules.Any(r => r.OutboundTag == "proxy").Should().BeFalse();

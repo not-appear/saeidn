@@ -122,11 +122,21 @@ public partial class UpdateService(DownloadService downloadService, Config confi
         return await CheckUpdateAsync(type, checkPreRelease, cancellationToken);
     }
 
-    public async Task<List<string>> CheckHasUpdateOnlyAll(CancellationToken cancellationToken = default)
+    public async Task<List<string>> CheckHasUpdateOnlyAll(CancellationToken cancellationToken = default,
+        bool appOnly = false)
     {
         var msgs = new List<string>();
         foreach (var type in CoreInfoManager.Instance.GetCheckUpdateCoreTypes())
         {
+            // SaeidN S13: the scheduled check lights the "New Update"
+            // button. Cores are pinned per SaeidN release (Xray, sing-box,
+            // mihomo), so a newer upstream core must not light it — only
+            // a genuinely newer SaeidN itself does. Core updates remain
+            // available manually in the Check Update window.
+            if (appOnly && type != ECoreType.v2rayN)
+            {
+                continue;
+            }
             if (!(_config.CheckUpdateItem.SelectedCoreTypes?.Contains(type.ToString()) ?? true))
             {
                 continue;
@@ -355,7 +365,9 @@ public partial class UpdateService(DownloadService downloadService, Config confi
             // prerelease, so no stable tag exists) must never be offered
             // as an update — it lit the New Update button on S10 with
             // nothing newer behind it. Only a genuinely newer version is.
-            if (version.Equals(new SemanticVersion(0, 0, 0)) || curVersion >= version)
+            if (version.Equals(new SemanticVersion(0, 0, 0))
+                || curVersion.Equals(new SemanticVersion(0, 0, 0))
+                || curVersion >= version)
             {
                 return new UpdateResult(false, message);
             }
