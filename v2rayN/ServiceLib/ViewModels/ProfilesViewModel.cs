@@ -8,6 +8,9 @@ public partial class ProfilesViewModel : MyReactiveObject
     public Interaction<RxVoid, RxVoid> ProfilesFocusInteraction { get; } = new();
     public Interaction<string, RxVoid> ShareServerInteraction { get; } = new();
     public Interaction<RxVoid, RxVoid> DispatcherRefreshServersBizInteraction { get; } = new();
+    // SaeidN S11: scroll the (newly) selected row into view after smart
+    // select / auto-fallback switches the default server.
+    public Interaction<RxVoid, RxVoid> ScrollToSelectedInteraction { get; } = new();
     public Interaction<RxVoid, RxVoid> AdjustMainLvColWidthInteraction { get; } = new();
 
     public EventChannel<RxVoid> ReloadRequested { get; } = new();
@@ -532,6 +535,42 @@ public partial class ProfilesViewModel : MyReactiveObject
             $"ProfilesViewModel RefreshServersBiz done gen={generation} rows={lstModel?.Count ?? 0} loadMs={loadMs} swapWaitMs={swapMs} totalMs={stopwatch.ElapsedMilliseconds}");
 
         await DispatcherRefreshServersBizInteraction.HandleSafe(RxVoid.Default);
+    }
+
+    /// <summary>
+    /// SaeidN S11: the default server changed outside the grid (smart
+    /// select, auto-fallback). Move the row highlight and the active
+    /// marker to it and scroll it into view; when the winner is not in
+    /// the group currently shown, refresh the list with it pending.
+    /// </summary>
+    public async Task SelectDefaultProfileAsync(string? indexId)
+    {
+        if (indexId.IsNullOrEmpty())
+        {
+            return;
+        }
+        var row = _profileByIndexId.GetValueOrDefault(indexId)
+                  ?? ProfileItems.FirstOrDefault(t => t.IndexId == indexId);
+        if (row == null)
+        {
+            _pendingSelectIndexId = indexId;
+            await RefreshServers();
+            return;
+        }
+        await Signal.FromAsync(async () =>
+            {
+                foreach (var item in ProfileItems)
+                {
+                    item.IsActive = item.IndexId == indexId;
+                }
+                SelectedProfile = row;
+                this.RaisePropertyChanged(nameof(SelectedProfile));
+                return RxVoid.Default;
+            })
+            .SubscribeOn(RxSchedulers.MainThreadScheduler)
+            .ToTask()
+            .ConfigureAwait(false);
+        await ScrollToSelectedInteraction.HandleSafe(RxVoid.Default);
     }
 
     public async Task RefreshSubscriptions()

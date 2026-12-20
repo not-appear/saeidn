@@ -460,4 +460,119 @@ public class CustomConfigInboundInjectorTests
         await inbounds.Count.Should().BeEqualTo(1);
         await ((JsonObject)inbounds[0]!)["port"]!.GetValue<int>().Should().BeEqualTo(21080);
     }
+
+    // SaeidN S11: Iran preset inside a Custom config. His main group is
+    // all Custom; the preset used to skip Custom, so banking/gov sites
+    // went through the tunnel and did not open with the toggle on.
+    private static List<JsonObject> RulesOf(JsonObject root)
+        => ((JsonArray)((JsonObject)root["routing"]!)["rules"]!).OfType<JsonObject>().ToList();
+
+    private static bool RuleHasDomain(JsonObject rule, string domain)
+        => rule["domain"] is JsonArray domains
+           && domains.Any(d => d!.GetValue<string>() == domain);
+
+    [Test]
+    public async Task IranPreset_CustomConfig_DirectRulesBeforeOwnRules()
+    {
+        var root = Parse(CustomConfigInboundInjector.Inject(
+            CustomConfig, 10808, true, 1500, ["firefox.exe"], iranPreset: true));
+        var rules = RulesOf(root);
+
+        // TUN self-protection/Per-App first, then Iran direct, then the
+        // config's own catch-all proxy rule last.
+        var perAppIndex = rules.FindIndex(t =>
+            t["process"] is JsonArray process
+            && process.Any(p => p!.GetValue<string>() == "firefox.exe")
+            && t["port"] == null);
+        var bankIndex = rules.FindIndex(t => RuleHasDomain(t, "domain:bankmellat.ir"));
+        var irIndex = rules.FindIndex(t => RuleHasDomain(t, "domain:ir"));
+        var geoipIndex = rules.FindIndex(t =>
+            t["ip"] is JsonArray ips && ips.Any(i => i!.GetValue<string>() == "geoip:ir"));
+        var ownIndex = rules.FindIndex(t => t["network"]?.GetValue<string>() == "tcp,udp");
+
+        await (perAppIndex >= 0).Should().BeTrue();
+        await (bankIndex > perAppIndex).Should().BeTrue();
+        await (irIndex > bankIndex).Should().BeTrue();
+        await (geoipIndex > irIndex).Should().BeTrue();
+        await (ownIndex > geoipIndex).Should().BeTrue();
+        await rules[bankIndex]["outboundTag"]!.GetValue<string>().Should().BeEqualTo("direct");
+        await RuleHasDomain(rules[bankIndex], "domain:gov.ir").Should().BeTrue();
+        await RuleHasDomain(rules[bankIndex], "domain:shaparak.ir").Should().BeTrue();
+        // geoip:ir needs resolution: IPIfNonMatch, not AsIs.
+        await ((JsonObject)root["routing"]!)["domainStrategy"]!.GetValue<string>()
+            .Should().BeEqualTo("IPIfNonMatch");
+    }
+
+    [Test]
+    public async Task IranPreset_NoDirectOutbound_AddsFreedomAndIranDns()
+    {
+        const string config = """
+            { "inbounds": [{ "tag": "socks", "port": 10808, "protocol": "mixed" }],
+              "outbounds": [{ "tag": "proxy", "protocol": "vless",
+                              "settings": { "address": "example.com", "port": 443,
+                                            "id": "00000000-0000-0000-0000-000000000001" } }],
+              "dns": { "servers": ["8.8.8.8"] },
+              "routing": { "domainStrategy": "AsIs",
+                           "rules": [{ "type": "field", "network": "tcp,udp", "outboundTag": "proxy" }] } }
+            """;
+
+        var root = Parse(CustomConfigInboundInjector.Inject(
+            config, 10808, false, 0, null, iranPreset: true));
+
+        var direct = ((JsonArray)root["outbounds"]!).OfType<JsonObject>()
+            .First(t => t["tag"]!.GetValue<string>() == "direct");
+        await direct["protocol"]!.GetValue<string>().Should().BeEqualTo("freedom");
+        await ((JsonObject)direct["settings"]!)["domainStrategy"]!.GetValue<string>()
+            .Should().BeEqualTo("UseIP");
+        var servers = (JsonArray)((JsonObject)root["dns"]!)["servers"]!;
+        var first = (JsonObject)servers[0]!;
+        await first["address"]!.GetValue<string>().Should().BeEqualTo("178.22.122.100");
+        await ((JsonArray)first["domains"]!).Any(d => d!.GetValue<string>() == "domain:ir")
+            .Should().BeTrue();
+        await ((JsonObject)root["routing"]!)["domainStrategy"]!.GetValue<string>()
+            .Should().BeEqualTo("IPIfNonMatch");
+        await RulesOf(root).Any(t => RuleHasDomain(t, "domain:ir")).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task IranPresetOff_CustomConfigUntouchedByPreset()
+    {
+        // Toggling off regenerates from the source: no Iran rules/DNS.
+        var root = Parse(CustomConfigInboundInjector.Inject(
+            CustomConfig, 10808, true, 1500, null, iranPreset: false));
+
+        await RulesOf(root).Any(t => RuleHasDomain(t, "domain:ir")).Should().BeFalse();
+        await root.ContainsKey("dns").Should().BeFalse();
+    }
+
+    [Test]
+    public async Task IranPreset_SingboxShapedCustom_NotInjected()
+    {
+        const string config = """
+            { "inbounds": [{ "type": "mixed", "tag": "mixed-in", "listen_port": 10808 }],
+              "outbounds": [{ "type": "direct", "tag": "direct" },
+                            { "type": "selector", "tag": "proxy" }],
+              "route": { "rules": [] } }
+            """;
+
+        var root = Parse(CustomConfigInboundInjector.Inject(
+            config, 10808, false, 0, null, iranPreset: true));
+
+        await root.ContainsKey("routing").Should().BeFalse();
+        await root.ContainsKey("dns").Should().BeFalse();
+    }
+
+    [Test]
+    public async Task IranPreset_AlreadyInjected_NotDuplicated()
+    {
+        var once = CustomConfigInboundInjector.Inject(
+            CustomConfig, 10808, true, 1500, null, iranPreset: true);
+        var twice = Parse(CustomConfigInboundInjector.Inject(
+            once, 10808, true, 1500, null, iranPreset: true));
+
+        await RulesOf(twice).Count(t => RuleHasDomain(t, "domain:ir")).Should().BeEqualTo(1);
+        var servers = (JsonArray)((JsonObject)twice["dns"]!)["servers"]!;
+        await servers.Count(t => t is JsonObject server
+            && server["address"]?.GetValue<string>() == "178.22.122.100").Should().BeEqualTo(1);
+    }
 }

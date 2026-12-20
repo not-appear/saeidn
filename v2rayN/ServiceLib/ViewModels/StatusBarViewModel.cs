@@ -649,9 +649,13 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     private void UpdatePowerTexts()
     {
-        PowerButtonText = IsPowerBusy
-            ? _powerBusyStopping ? ResUI.TbPowerStopping : ResUI.TbPowerStarting
-            : IsCoreRunning ? ResUI.TbPowerDisable : ResUI.TbPowerEnable;
+        // SaeidN S11: while a reload is in flight but the core is up, the
+        // button must still read as ON (green + Disable), not "Starting...".
+        PowerButtonText = IsPowerBusy && _powerBusyStopping
+            ? ResUI.TbPowerStopping
+            : IsCoreRunning
+                ? ResUI.TbPowerDisable
+                : IsPowerBusy ? ResUI.TbPowerStarting : ResUI.TbPowerEnable;
         PowerToolTipText = IsCoreRunning ? ResUI.TbPowerToolTipOn : ResUI.TbPowerToolTipOff;
     }
 
