@@ -2,7 +2,10 @@ namespace ServiceLib.Models.Dto;
 
 public partial class ProfileItemModel : ReactiveObject
 {
-    public bool IsActive { get; set; }
+    // SaeidN S11: reactive, so smart select / auto-fallback moving the
+    // active marker updates the grid row without a full list refresh.
+    [Reactive]
+    public partial bool IsActive { get; set; }
     public string IndexId { get; set; }
     public EConfigType ConfigType { get; set; }
     public string Remarks { get; set; }

@@ -87,7 +87,9 @@ public static class CoreConfigHandler
                     AppManager.Instance.GetLocalPort(EInboundProtocol.socks),
                     context.IsTunEnabled,
                     config.TunModeItem.Mtu,
-                    config.PerAppItem is { Enabled: true } ? config.PerAppItem.Apps : null);
+                    config.PerAppItem is { Enabled: true } ? config.PerAppItem.Apps : null,
+                    // SaeidN S11: Iran preset applies to Custom configs too
+                    iranPreset: config.SmartItem?.IranPresetEnabled == true);
                 if (migrated != customContent)
                 {
                     await File.WriteAllTextAsync(fileName, migrated);

@@ -25,7 +25,7 @@ public static class CustomConfigInboundInjector
     /// <summary>Returns the config with the app's inbounds ensured, or the
     /// input unchanged when it does not parse or nothing was missing.</summary>
     public static string Inject(string? configContent, int localPort, bool tunEnabled, int tunMtu,
-        IReadOnlyList<string>? perAppApps, bool onlyLocalInbound = false)
+        IReadOnlyList<string>? perAppApps, bool onlyLocalInbound = false, bool iranPreset = false)
     {
         if (configContent.IsNullOrEmpty())
         {
@@ -157,16 +157,57 @@ public static class CustomConfigInboundInjector
                 changed |= DedupeTags(outbounds);
             }
 
+            // SaeidN S11: rule order is TUN self-protection/Per-App first,
+            // then the Iran-preset direct rules, then the config's own
+            // rules. The preset used to skip Custom profiles entirely, so
+            // with an all-Custom group the toggle was on and banking/gov
+            // sites still went through the tunnel and did not open.
+            var prepend = new List<JsonObject>();
             if (tunEnabled && tun != null)
             {
                 try
                 {
-                    changed |= EnsureTunRules(root, perAppApps, Str(local, "tag"), Str(tun, "tag"));
+                    var (tunChanged, tunRules) = EnsureTunRules(root, perAppApps, Str(local, "tag"), Str(tun, "tag"));
+                    changed |= tunChanged;
+                    prepend.AddRange(tunRules);
                 }
                 catch
                 {
                     // Inbounds alone still restore traffic; rules are a bonus.
                 }
+            }
+            if (iranPreset && !onlyLocalInbound)
+            {
+                try
+                {
+                    var (iranChanged, iranRules) = EnsureIranPreset(root);
+                    changed |= iranChanged;
+                    prepend.AddRange(iranRules);
+                }
+                catch (Exception ex)
+                {
+                    Logging.SaveLog($"CustomConfigInboundInjector: Iran preset injection failed: {ex}");
+                }
+            }
+            if (prepend.Count > 0)
+            {
+                var routing = root["routing"] as JsonObject;
+                if (routing == null)
+                {
+                    routing = new JsonObject();
+                    root["routing"] = routing;
+                }
+                var rules = routing["rules"] as JsonArray;
+                if (rules == null)
+                {
+                    rules = [];
+                    routing["rules"] = rules;
+                }
+                for (var i = prepend.Count - 1; i >= 0; i--)
+                {
+                    rules.Insert(0, prepend[i]);
+                }
+                changed = true;
             }
 
             if (!changed)
@@ -332,8 +373,8 @@ public static class CustomConfigInboundInjector
     // DNS hijack + self-protection + Per-App rules at the top of routing,
     // mirroring the normal TUN generation. Only added when the config has
     // the outbounds they point at; the dns outbound is ensured.
-    private static bool EnsureTunRules(JsonObject root, IReadOnlyList<string>? perAppApps,
-        string? localTag, string? tunTag)
+    private static (bool Changed, List<JsonObject> Rules) EnsureTunRules(JsonObject root,
+        IReadOnlyList<string>? perAppApps, string? localTag, string? tunTag)
     {
         var changed = false;
         if (!HasOutbound(root, Global.DnsOutboundTag))
@@ -353,22 +394,11 @@ public static class CustomConfigInboundInjector
             changed = true;
         }
 
-        var routing = root["routing"] as JsonObject;
-        if (routing == null)
-        {
-            routing = new JsonObject();
-            root["routing"] = routing;
-        }
-        var rules = routing["rules"] as JsonArray;
-        if (rules == null)
-        {
-            rules = [];
-            routing["rules"] = rules;
-        }
-        if (rules.OfType<JsonObject>().Any(t =>
+        var existingRules = (root["routing"] as JsonObject)?["rules"] as JsonArray;
+        if (existingRules != null && existingRules.OfType<JsonObject>().Any(t =>
                 Str(t, "outboundTag") == Global.DnsOutboundTag && Str(t, "port") == "53"))
         {
-            return changed;
+            return (changed, []);
         }
 
         var prepend = new List<JsonObject>
@@ -392,10 +422,142 @@ public static class CustomConfigInboundInjector
         prepend.Add(Rule(("inboundTag", Strings(inboundTags)), ("port", "53"),
             ("outboundTag", Global.DnsOutboundTag)));
 
-        for (var i = prepend.Count - 1; i >= 0; i--)
+        return (true, prepend);
+    }
+
+    // SaeidN S11: Iran preset inside a Custom (Xray) config: direct
+    // outbound ensured, banking/gov/.ir/geoip:ir direct rules (the same
+    // list the routing-set preset uses), IPIfNonMatch so geoip:ir can
+    // fire, and an Iranian resolver for domestic names. Everything is
+    // injected into the generated copy only; toggling the preset off
+    // regenerates from the untouched source config.
+    private static (bool Changed, List<JsonObject> Rules) EnsureIranPreset(JsonObject root)
+    {
+        // A sing-box-shaped custom config (outbounds carry "type", not
+        // "protocol") cannot take Xray routing rules; leave it alone.
+        var outbounds = root["outbounds"] as JsonArray;
+        if (outbounds != null
+            && outbounds.OfType<JsonObject>().Any(t => Str(t, "type") != null)
+            && !outbounds.OfType<JsonObject>().Any(t => Str(t, "protocol") != null))
         {
-            rules.Insert(0, prepend[i]);
+            Logging.SaveLog("CustomConfigInboundInjector: Iran preset not applied to sing-box-shaped custom config");
+            return (false, []);
         }
+
+        var changed = false;
+        if (outbounds == null)
+        {
+            outbounds = [];
+            root["outbounds"] = outbounds;
+        }
+        var direct = outbounds.OfType<JsonObject>()
+            .FirstOrDefault(t => Str(t, "tag") == Global.DirectTag);
+        if (direct == null)
+        {
+            direct = new JsonObject
+            {
+                ["tag"] = Global.DirectTag,
+                ["protocol"] = "freedom",
+                ["settings"] = new JsonObject { ["domainStrategy"] = "UseIP" },
+            };
+            outbounds.Add(direct);
+            changed = true;
+        }
+        else if (string.Equals(Str(direct, "protocol"), "freedom", StringComparison.OrdinalIgnoreCase))
+        {
+            // Direct names must resolve through the built-in DNS (with
+            // the Iranian resolver below), not the system resolver the
+            // TUN captures.
+            var settings = direct["settings"] as JsonObject;
+            if (settings == null)
+            {
+                settings = new JsonObject();
+                direct["settings"] = settings;
+            }
+            if (Str(settings, "domainStrategy") == null)
+            {
+                settings["domainStrategy"] = "UseIP";
+                changed = true;
+            }
+        }
+
+        var routing = root["routing"] as JsonObject;
+        if (routing == null)
+        {
+            routing = new JsonObject();
+            root["routing"] = routing;
+        }
+        var strategy = Str(routing, "domainStrategy");
+        if (strategy == null || strategy.Equals("AsIs", StringComparison.OrdinalIgnoreCase))
+        {
+            SetCanonical(routing, "domainStrategy", "IPIfNonMatch");
+            changed = true;
+        }
+
+        changed |= EnsureIranDns(root);
+
+        var existingRules = routing["rules"] as JsonArray;
+        if (existingRules != null && existingRules.OfType<JsonObject>().Any(t =>
+                Str(t, "outboundTag") == Global.DirectTag
+                && t["domain"] is JsonArray domains
+                && domains.Any(d => SafeString(d) == "domain:ir")))
+        {
+            return (changed, []); // already injected (or the config's own)
+        }
+
+        var rules = SmartLogic.BuildIranPresetRules().Select(item =>
+        {
+            var rule = new JsonObject
+            {
+                ["type"] = "field",
+                ["outboundTag"] = item.OutboundTag ?? Global.DirectTag,
+            };
+            if (item.Domain is { Count: > 0 })
+            {
+                rule["domain"] = Strings(item.Domain);
+            }
+            if (item.Ip is { Count: > 0 })
+            {
+                rule["ip"] = Strings(item.Ip);
+            }
+            return rule;
+        }).ToList();
+        return (true, rules);
+    }
+
+    // Iranian resolver for domestic names, ahead of the config's own DNS
+    // servers (foreign resolvers answer .ir/bank names poisoned or not
+    // at all). Only the .ir/bank/gov names are routed to it.
+    private static bool EnsureIranDns(JsonObject root)
+    {
+        var dns = root["dns"] as JsonObject;
+        if (dns == null)
+        {
+            dns = new JsonObject();
+            root["dns"] = dns;
+        }
+        var servers = dns["servers"] as JsonArray;
+        if (servers == null)
+        {
+            servers = [];
+            dns["servers"] = servers;
+        }
+        var iranResolver = SmartLogic.IranDirectDns.Split(',')[0].Trim();
+        if (servers.Any(t => SafeString(t) == iranResolver
+                             || (t is JsonObject server && Str(server, "address") == iranResolver)))
+        {
+            return false;
+        }
+        var domains = new List<string> { "domain:ir", "geosite:category-ir" };
+        domains.AddRange(SmartLogic.IranDirectDomains
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(d => "domain:" + d));
+        servers.Insert(0, new JsonObject
+        {
+            ["address"] = iranResolver,
+            ["domains"] = Strings(domains),
+            ["tag"] = "saeidn-iran-dns",
+        });
         return true;
     }
 

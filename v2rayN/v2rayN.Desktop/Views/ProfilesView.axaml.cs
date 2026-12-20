@@ -164,6 +164,20 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
                 interaction.SetOutput(RxVoid.Default);
             }).DisposeWith(disposables);
 
+            // SaeidN S11: smart select / auto-fallback moved the selection;
+            // scroll the winner into view.
+            ViewModel.ScrollToSelectedInteraction.RegisterHandler(interaction =>
+            {
+                interaction.SetOutput(RxVoid.Default);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (lstProfiles.SelectedItem != null)
+                    {
+                        lstProfiles.ScrollIntoView(lstProfiles.SelectedItem, null);
+                    }
+                }, DispatcherPriority.Background);
+            }).DisposeWith(disposables);
+
             ViewModel.AdjustMainLvColWidthInteraction.RegisterHandler(interaction =>
             {
                 //AutofitColumnWidth();
@@ -209,7 +223,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
     {
         // SaeidN: only scroll for near rows; deep ScrollIntoView in a
         // 10k-row grid can force measuring thousands of rows.
-        if (lstProfiles.SelectedIndex is > 0 and < 500)
+        if (lstProfiles.SelectedIndex is >= 0 and < 500)
         {
             lstProfiles.ScrollIntoView(lstProfiles.SelectedItem, null);
         }
