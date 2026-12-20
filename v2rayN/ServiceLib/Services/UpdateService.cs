@@ -136,7 +136,14 @@ public partial class UpdateService(DownloadService downloadService, Config confi
             var result = await CheckHasUpdateOnly(type, preRelease, cancellationToken);
             if (result.Success && result.Version != null)
             {
-                var msg = string.Format(ResUI.MsgCheckUpdateHasNewVersion, type == ECoreType.v2rayN ? Global.AppName : type.ToString(), result.Version);
+                // SaeidN S12: say so when the newer version is a
+                // prerelease (our S<n> builds), not a stable release.
+                var versionText = result.Version.ToString();
+                if (versionText.Contains('-'))
+                {
+                    versionText += " (prerelease)";
+                }
+                var msg = string.Format(ResUI.MsgCheckUpdateHasNewVersion, type == ECoreType.v2rayN ? Global.AppName : type.ToString(), versionText);
                 msgs.Add(msg);
                 AppManager.Instance.SetLastCheckUpdateResult(type, msg);
             }
@@ -338,7 +345,12 @@ public partial class UpdateService(DownloadService downloadService, Config confi
                     throw new ArgumentException("Type");
             }
 
-            if (curVersion >= version && !version.Equals(new SemanticVersion(0, 0, 0)))
+            // SaeidN S12: an unparseable/zero remote version (e.g. the
+            // /releases/latest redirect when every release is a
+            // prerelease, so no stable tag exists) must never be offered
+            // as an update — it lit the New Update button on S10 with
+            // nothing newer behind it. Only a genuinely newer version is.
+            if (version.Equals(new SemanticVersion(0, 0, 0)) || curVersion >= version)
             {
                 return new UpdateResult(false, message);
             }

@@ -108,14 +108,27 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
+                                <!-- SaeidN S12: Click handler, not a DataContext
+                                     command binding — the view DataContext is
+                                     never set, so the command was null and
+                                     clicking a pinned chip did nothing. -->
                                 <Button
                                     MaxWidth="150"
                                     Margin="2,0"
                                     Padding="10,2"
-                                    Command="{Binding DataContext.SelectSubCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    CommandParameter="{Binding}"
-                                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                                    Click="PinnedChip_Click"
                                     ToolTip="{Binding Remarks}">
+                                    <Button.Style>
+                                        <Style BasedOn="{StaticResource MaterialDesignOutlinedButton}" TargetType="Button">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPinnedActive}" Value="True">
+                                                    <Setter Property="Background" Value="#16A34A" />
+                                                    <Setter Property="Foreground" Value="White" />
+                                                    <Setter Property="BorderBrush" Value="#16A34A" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
                                     <Button.ContextMenu>
                                         <ContextMenu Style="{StaticResource DefContextMenu}">
                                             <MenuItem Click="PinnedChipUnpin_Click" Header="{x:Static resx:ResUI.menuSubUnpin}" />
@@ -127,6 +140,18 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+
+                <!-- SaeidN S12: stop a running delay/real-delay test -->
+                <Button
+                    x:Name="btnStopSpeedtest"
+                    Margin="{StaticResource MarginLeftRight4}"
+                    Padding="10,2"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Stop test"
+                    Content="■ Stop test"
+                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                    ToolTip="Stop the running test (partial results are kept)"
+                    Visibility="Collapsed" />
 
                 <Button
                     x:Name="btnEditSub"
