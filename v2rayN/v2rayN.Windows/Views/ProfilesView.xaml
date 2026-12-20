@@ -88,14 +88,16 @@
                     </ComboBox.ContextMenu>
                 </ComboBox>
 
-                <!--  SaeidN S19: config count of the selected subscription,
-                      beside the subscription box (kept current in place)  -->
+                <!--  SaeidN S20: config count of the selected subscription,
+                      beside the subscription box. Text is bound from
+                      code-behind (OneWayBind): this view's DataContext is
+                      never set, so a XAML binding rendered nothing.  -->
                 <TextBlock
+                    x:Name="txtSelectedSubCount"
                     Grid.Column="1"
                     Margin="0,0,2,0"
                     VerticalAlignment="Center"
                     Opacity="0.65"
-                    Text="{Binding SelectedSub.ServerCount, StringFormat='({0})'}"
                     ToolTip="{x:Static resx:ResUI.menuSubscription}" />
 
                 <!--  SaeidN: pin/unpin the selected group  -->
