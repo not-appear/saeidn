@@ -52,8 +52,12 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         return RunLoopAsync(actionType, selecteds, runCts);
     }
 
+    // SaeidN S19: set by ExitLoop so cleanup phases can bail out at once.
+    private volatile bool _stopped;
+
     public void ExitLoop()
     {
+        _stopped = true;
         var counter = 0;
         List<CancellationTokenSource> listToCancel;
 
@@ -118,7 +122,8 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
 
     private async Task RunAsync(ESpeedActionType actionType, List<ProfileItem> selecteds, CancellationToken ct = default)
     {
-        var lstSelected = await GetClearItem(actionType, selecteds);
+        ct.ThrowIfCancellationRequested();
+        var lstSelected = await GetClearItem(actionType, selecteds, ct);
         var completedIds = new ConcurrentDictionary<string, byte>();
         // PattN: what needs an Aether core leaves the batch, and is tested one at a time after the rest (design 2.12.1)
         List<ServerTestItem> lstAether = [];
@@ -157,7 +162,9 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
                     break;
             }
             // PattN
+            ct.ThrowIfCancellationRequested();
             await RunAetherTestsAsync(actionType, lstAether, completedIds, ct);
+            ct.ThrowIfCancellationRequested();
             await RunCustomTestsAsync(actionType, lstCustom, completedIds, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -208,7 +215,8 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         return result;
     }
 
-    private async Task<List<ServerTestItem>> GetClearItem(ESpeedActionType actionType, List<ProfileItem> selecteds)
+    private async Task<List<ServerTestItem>> GetClearItem(ESpeedActionType actionType, List<ProfileItem> selecteds,
+        CancellationToken ct = default)
     {
         var ids = selecteds.Where(it => !it.IndexId.IsNullOrEmpty())
             .Select(it => it.IndexId)
@@ -234,8 +242,12 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             await UpdateFunc("", ResUI.SpeedtestingSkip);
         }
 
+        // SaeidN S19: Stop during the setup phase must not start the run.
+        ct.ThrowIfCancellationRequested();
+
         //clear test result
         await SetTestResultAsync(lstSelected, actionType, ResUI.Speedtesting).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
 
         if (lstSelected.Count > 1 && (actionType == ESpeedActionType.Speedtest || actionType == ESpeedActionType.Mixedtest))
         {
@@ -249,6 +261,12 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
     {
         foreach (var it in lstSelected)
         {
+            // SaeidN S19: after Stop the grid drops these by generation
+            // anyway; walking every untested row only delays the unwind.
+            if (message == ResUI.SpeedtestingSkip && _stopped)
+            {
+                return;
+            }
             switch (actionType)
             {
                 case ESpeedActionType.Tcping:
@@ -306,6 +324,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
                     completedIds.TryAdd(it.IndexId, 0);
                     return;
                 }
+                innerCt.ThrowIfCancellationRequested();
                 processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtestCustom(it));
                 if (processService is null)
                 {
@@ -481,11 +500,15 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         ProcessService processService = null;
         try
         {
+            ct.ThrowIfCancellationRequested();
             processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtest(selecteds));
             if (processService is null)
             {
                 return false;
             }
+            // SaeidN S19: a core that finished starting after Stop is
+            // killed by the finally below instead of running the batch.
+            ct.ThrowIfCancellationRequested();
             await Task.Delay(1000, ct);
 
             var parallelOptions = new ParallelOptions
@@ -573,11 +596,15 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         ProcessService processService = null;
         try
         {
+            ct.ThrowIfCancellationRequested();
             processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtest(selecteds));
             if (processService is null)
             {
                 return false;
             }
+            // SaeidN S19: a core that finished starting after Stop is
+            // killed by the finally below instead of running the batch.
+            ct.ThrowIfCancellationRequested();
             await Task.Delay(1000, ct);
 
             var parallelOptions = new ParallelOptions
@@ -641,6 +668,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             ProcessService processService = null;
             try
             {
+                innerCt.ThrowIfCancellationRequested();
                 processService = TrackCore(await CoreManager.Instance.LoadCoreConfigSpeedtest(it));
                 if (processService is null)
                 {
@@ -799,6 +827,12 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
             await clientSocket.ConnectAsync(endPoint, linkedCts.Token).ConfigureAwait(false);
             responseTime = (int)timer.ElapsedMilliseconds;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // SaeidN S19: Stop must unwind the batch at once, not after
+            // every in-flight connect hits its own 5s timeout.
+            throw;
         }
         catch
         {
