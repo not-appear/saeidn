@@ -17,6 +17,11 @@ namespace ServiceLib.Services.DirectExceptions;
 //   geoip:ir
 //   192.168.1.9            single IP (v4 or v6)
 //   10.0.0.0/8             CIDR range
+//   192.168.14.*           wildcard IP (trailing octets) -> 192.168.14.0/24
+//   192.168.*.*            -> 192.168.0.0/16 (10.*.*.* -> 10.0.0.0/8)
+//   192.168.14.1-192.168.14.254   IP range -> minimal CIDR set
+//   192.168.14.1-254       same, short end form
+//   *.example.com          subdomains of example.com
 // Blank lines and comments (# or //) are ignored. A pasted URL is reduced
 // to its host. Invalid entries are reported, never silently stored.
 public enum DirectExceptionKind
@@ -103,14 +108,21 @@ public static class DirectExceptionsLogic
             {
                 continue;
             }
+            // A range typed with spaces ("192.168.14.1 - 192.168.14.254")
+            // must survive the token split below as one token.
+            line = System.Text.RegularExpressions.Regex.Replace(line,
+                @"(?<=\d)\s*[-\u2013\u2014]\s*(?=\d)", "-");
             foreach (var token in line.Split([',', ';', ' ', '\t'],
                          StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (TryNormalize(token, out var entry) && entry != null)
+                if (TryNormalizeMany(token, out var normalized))
                 {
-                    if (seen.Add(entry.Text))
+                    foreach (var entry in normalized)
                     {
-                        entries.Add(entry);
+                        if (seen.Add(entry.Text))
+                        {
+                            entries.Add(entry);
+                        }
                     }
                 }
                 else
@@ -135,6 +147,186 @@ public static class DirectExceptionsLogic
         }
         var hash = line.IndexOf(" #", StringComparison.Ordinal);
         return hash >= 0 ? line[..hash] : line;
+    }
+
+    /// <summary>Normalize one token to one or more entries: a wildcard IP
+    /// becomes one CIDR, an IP range becomes its minimal CIDR set,
+    /// everything else is the single entry of <see cref="TryNormalize"/>.</summary>
+    public static bool TryNormalizeMany(string? raw, out List<DirectExceptionEntry> entries)
+    {
+        entries = [];
+        var token = (raw ?? string.Empty).Trim().Trim('"', '\'');
+        if (token.Length == 0)
+        {
+            return false;
+        }
+        if (TryNormalizeWildcardIp(token, out var wildcard))
+        {
+            entries.Add(new DirectExceptionEntry(DirectExceptionKind.IpCidr, wildcard));
+            return true;
+        }
+        if (TryNormalizeIpRange(token, out var cidrs))
+        {
+            entries.AddRange(cidrs.Select(t =>
+                new DirectExceptionEntry(DirectExceptionKind.IpCidr, t)));
+            return entries.Count > 0;
+        }
+        var unprefixed = token;
+        var prefixColon = token.IndexOf(':');
+        if (prefixColon > 0 && token[..prefixColon].All(char.IsAsciiLetter))
+        {
+            unprefixed = token[(prefixColon + 1)..];
+        }
+        if (unprefixed.Contains('*')
+            && !unprefixed.StartsWith("*.", StringComparison.Ordinal))
+        {
+            // A '*' anywhere else (192.*.14.*, 192.168.14.1*) is not a
+            // supported pattern; report it instead of guessing.
+            return false;
+        }
+        if (TryNormalize(token, out var entry) && entry != null)
+        {
+            entries.Add(entry);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Wildcard IPv4 with trailing '*' octets: 192.168.14.* ->
+    /// 192.168.14.0/24, 192.168.*.* -> /16, 10.*.*.* -> /8. Missing
+    /// trailing octets count as wildcards too (192.168.* -> /16).</summary>
+    public static bool TryNormalizeWildcardIp(string token, out string cidr)
+    {
+        cidr = string.Empty;
+        if (!token.Contains('*'))
+        {
+            return false;
+        }
+        var labels = token.Split('.');
+        if (labels.Length is < 1 or > 4)
+        {
+            return false;
+        }
+        var bytes = new byte[4];
+        var fixedOctets = 0;
+        var seenWildcard = false;
+        for (var i = 0; i < labels.Length; i++)
+        {
+            if (labels[i] == "*")
+            {
+                seenWildcard = true;
+                continue;
+            }
+            if (seenWildcard
+                || !int.TryParse(labels[i], out var octet)
+                || octet is < 0 or > 255
+                || labels[i].Any(t => !char.IsAsciiDigit(t)))
+            {
+                return false;
+            }
+            bytes[i] = (byte)octet;
+            fixedOctets++;
+        }
+        if (!seenWildcard)
+        {
+            return false;
+        }
+        cidr = $"{new IPAddress(bytes)}/{fixedOctets * 8}";
+        return true;
+    }
+
+    /// <summary>IP range "192.168.14.1-192.168.14.254" (short end
+    /// "192.168.14.1-254" too; IPv6 ranges likewise) decomposed into the
+    /// minimal set of CIDRs covering exactly that range.</summary>
+    public static bool TryNormalizeIpRange(string token, out List<string> cidrs)
+    {
+        cidrs = [];
+        var dash = token.IndexOf('-');
+        if (dash <= 0 || dash != token.LastIndexOf('-'))
+        {
+            return false;
+        }
+        var startText = token[..dash].Trim();
+        var endText = token[(dash + 1)..].Trim();
+        if (!IPAddress.TryParse(startText, out var startIp))
+        {
+            return false;
+        }
+        var startBytes = startIp.GetAddressBytes();
+        byte[] endBytes;
+        if (IPAddress.TryParse(endText, out var endIp)
+            && endIp.GetAddressBytes().Length == startBytes.Length)
+        {
+            endBytes = endIp.GetAddressBytes();
+        }
+        else if (startBytes.Length == 4
+                 && int.TryParse(endText, out var lastOctet)
+                 && lastOctet is >= 0 and <= 255
+                 && endText.All(char.IsAsciiDigit))
+        {
+            endBytes = (byte[])startBytes.Clone();
+            endBytes[3] = (byte)lastOctet;
+        }
+        else
+        {
+            return false;
+        }
+        var start = BytesToBigInteger(startBytes);
+        var end = BytesToBigInteger(endBytes);
+        if (end < start)
+        {
+            return false;
+        }
+        var totalBits = startBytes.Length * 8;
+        var current = start;
+        while (current <= end)
+        {
+            // Largest block aligned at current that still fits in the range.
+            var maxSize = current == 0
+                ? totalBits
+                : TrailingZeroBits(current, totalBits);
+            while (maxSize > 0
+                   && current + (System.Numerics.BigInteger.One << maxSize) - 1 > end)
+            {
+                maxSize--;
+            }
+            var prefix = totalBits - maxSize;
+            cidrs.Add($"{new IPAddress(BigIntegerToBytes(current, startBytes.Length))}/{prefix}");
+            current += System.Numerics.BigInteger.One << maxSize;
+        }
+        return cidrs.Count > 0;
+    }
+
+    private static System.Numerics.BigInteger BytesToBigInteger(byte[] bytes)
+    {
+        var value = System.Numerics.BigInteger.Zero;
+        foreach (var b in bytes)
+        {
+            value = (value << 8) | b;
+        }
+        return value;
+    }
+
+    private static byte[] BigIntegerToBytes(System.Numerics.BigInteger value, int length)
+    {
+        var bytes = new byte[length];
+        for (var i = length - 1; i >= 0; i--)
+        {
+            bytes[i] = (byte)(value & 0xFF);
+            value >>= 8;
+        }
+        return bytes;
+    }
+
+    private static int TrailingZeroBits(System.Numerics.BigInteger value, int cap)
+    {
+        var count = 0;
+        while (count < cap && (value & 1) == 0)
+        {
+            value >>= 1;
+            count++;
+        }
+        return count;
     }
 
     public static bool TryNormalize(string? raw, out DirectExceptionEntry? entry)

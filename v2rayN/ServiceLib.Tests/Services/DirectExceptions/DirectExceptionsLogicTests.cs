@@ -36,6 +36,51 @@ public class DirectExceptionsLogicTests
     }
 
     [Test]
+    public async Task Parse_WildcardIpsBecomeCidrs()
+    {
+        var result = DirectExceptionsLogic.ParseText(
+            "192.168.14.*\n192.168.*.*\n10.*.*.*\n172.16.*\n*.example.com\n");
+        await result.IsValid.Should().BeTrue();
+        await result.Texts.Should().BeEquivalentTo(
+            ["192.168.14.0/24", "192.168.0.0/16", "10.0.0.0/8",
+             "172.16.0.0/16", "example.com"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_IpRangesBecomeMinimalCidrSet()
+    {
+        var result = DirectExceptionsLogic.ParseText(
+            "192.168.14.1-192.168.14.254\n");
+        await result.IsValid.Should().BeTrue();
+        await result.Texts.Should().BeEquivalentTo(
+            ["192.168.14.1/32", "192.168.14.2/31", "192.168.14.4/30",
+             "192.168.14.8/29", "192.168.14.16/28", "192.168.14.32/27",
+             "192.168.14.64/26", "192.168.14.128/26", "192.168.14.192/27",
+             "192.168.14.224/28", "192.168.14.240/29", "192.168.14.248/30",
+             "192.168.14.252/31", "192.168.14.254/32"],
+            CollectionOrdering.Matching);
+        // Short end form and spaced form mean the same range.
+        var shortForm = DirectExceptionsLogic.ParseText("192.168.14.0-255\n");
+        await shortForm.Texts.Should().BeEquivalentTo(
+            ["192.168.14.0/24"], CollectionOrdering.Matching);
+        var spaced = DirectExceptionsLogic.ParseText(
+            "192.168.14.10 - 192.168.14.20\n");
+        await spaced.IsValid.Should().BeTrue();
+        await spaced.Texts.Should().BeEquivalentTo(
+            ["192.168.14.10/31", "192.168.14.12/30", "192.168.14.16/30",
+             "192.168.14.20/32"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Parse_BadWildcardAndRangeReported()
+    {
+        var result = DirectExceptionsLogic.ParseText(
+            "192.*.14.*\n192.168.14.1*\n999.168.14.*\n192.168.14.254-192.168.14.1\n");
+        await result.Texts.Count.Should().BeEqualTo(0);
+        await result.Invalid.Count.Should().BeEqualTo(4);
+    }
+
+    [Test]
     public async Task Entries_XrayAndClashMatchers()
     {
         var entries = DirectExceptionsLogic.ParseText(
