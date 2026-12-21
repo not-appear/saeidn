@@ -122,9 +122,13 @@
                     <Button x:Name="btnSmartSelect" Height="30" Padding="10,0" VerticalAlignment="Center"
                             Classes="pill" Content="{x:Static resx:ResUI.TbSmartSelect}"
                             ToolTip.Tip="{x:Static resx:ResUI.TbSmartSelectHint}" />
-                    <Button x:Name="btnDirectExceptions" Height="30" Margin="6,0,0,0" Padding="10,0"
-                            VerticalAlignment="Center" Classes="pill"
-                            ToolTip.Tip="سایت‌ها و آی‌پی‌هایی که همیشه مستقیم رد می‌شوند؛ برای ویرایش کلیک کنید" />
+                    <!-- SaeidN S23: Own List pill toggle (green = on) + pencil to edit -->
+                    <ToggleButton x:Name="togOwnList" Height="30" Margin="6,0,0,0" Padding="10,0"
+                                  VerticalAlignment="Center" Classes="pillToggle"
+                                  ToolTip.Tip="سایت‌ها و آی‌پی‌هایی که مستقیم رد می‌شوند؛ کلیک یعنی روشن/خاموش، ویرایش با دکمه مداد" />
+                    <Button x:Name="btnOwnListEdit" Height="30" Margin="4,0,0,0" Padding="8,0"
+                            VerticalAlignment="Center" Classes="pill" Content="✎"
+                            ToolTip.Tip="ویرایش لیست Own List" />
                 </StackPanel>
             </Border>
 

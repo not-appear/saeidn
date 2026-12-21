@@ -110,11 +110,16 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     public ReactiveCommand<RxVoid, RxVoid> PerAppAppsCmd { get; }
 
-    // SaeidN S21: «استثناهای مستقیم (n)» button, opens the list editor
+    // SaeidN S23: "Own List (n)" pill toggle (green when on, like the
+    // other bottom-bar toggles) + a small edit button beside it. Clicking
+    // the pill only switches the list on/off; editing is the pencil.
     [Reactive]
-    public partial string DirectExceptionsText { get; set; }
+    public partial bool EnableOwnList { get; set; }
 
-    public ReactiveCommand<RxVoid, RxVoid> DirectExceptionsCmd { get; }
+    [Reactive]
+    public partial string OwnListText { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> OwnListEditCmd { get; }
 
     // SaeidN S7: network diagnostics window
     public ReactiveCommand<RxVoid, RxVoid> DiagnosticsCmd { get; }
@@ -204,8 +209,12 @@ public partial class StatusBarViewModel : MyReactiveObject
             .SubscribeAsync(async _ => await DoEnablePerApp());
         RefreshPerAppAppsText();
         PerAppAppsCmd = ReactiveCommand.CreateFromTask(OpenPerAppPickerAsync);
-        RefreshDirectExceptionsText();
-        DirectExceptionsCmd = ReactiveCommand.CreateFromTask(OpenDirectExceptionsAsync);
+        _config.DirectExceptionsItem ??= new DirectExceptionsItem();
+        EnableOwnList = _config.DirectExceptionsItem.Enabled;
+        this.WhenAnyValue(x => x.EnableOwnList)
+            .SubscribeAsync(async _ => await DoEnableOwnList());
+        RefreshOwnListText();
+        OwnListEditCmd = ReactiveCommand.CreateFromTask(OpenDirectExceptionsAsync);
         ActiveConfigText = FormatActiveConfigText(null, null);
         GoToActiveCmd = ReactiveCommand.Create(() => GoToActiveRequested.Publish());
         DiagnosticsCmd = ReactiveCommand.CreateFromTask(OpenDiagnosticsAsync);
@@ -631,10 +640,27 @@ public partial class StatusBarViewModel : MyReactiveObject
         }
     }
 
-    private void RefreshDirectExceptionsText()
+    private void RefreshOwnListText()
     {
-        DirectExceptionsText =
-            $"استثناهای مستقیم ({DirectExceptionsLogic.EntriesOf(_config).Count})";
+        OwnListText = $"Own List ({DirectExceptionsLogic.StoredCountOf(_config)})";
+    }
+
+    // SaeidN S23: Own List on/off. The entries stay saved either way;
+    // off only stops the direct-rule injection. Reloads a running core
+    // so the change applies at once.
+    private async Task DoEnableOwnList()
+    {
+        _config.DirectExceptionsItem ??= new DirectExceptionsItem();
+        if (_config.DirectExceptionsItem.Enabled == EnableOwnList)
+        {
+            return;
+        }
+        _config.DirectExceptionsItem.Enabled = EnableOwnList;
+        await ConfigTextHandler.SaveConfig();
+        if (CoreManager.Instance.IsCoreRunning)
+        {
+            ReloadRequested.Publish();
+        }
     }
 
     // SaeidN S21: edit the direct-exceptions list; a save reloads the
@@ -644,7 +670,7 @@ public partial class StatusBarViewModel : MyReactiveObject
         var editor = new DirectExceptionsViewModel();
         if (await AppManager.Instance.WindowDialog.ShowDialogAsync(editor) == true)
         {
-            RefreshDirectExceptionsText();
+            RefreshOwnListText();
             if (CoreManager.Instance.IsCoreRunning)
             {
                 ReloadRequested.Publish();
