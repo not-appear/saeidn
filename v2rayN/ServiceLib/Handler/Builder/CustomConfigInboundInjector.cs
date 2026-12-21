@@ -26,7 +26,7 @@ public static class CustomConfigInboundInjector
     /// input unchanged when it does not parse or nothing was missing.</summary>
     public static string Inject(string? configContent, int localPort, bool tunEnabled, int tunMtu,
         IReadOnlyList<string>? perAppApps, bool onlyLocalInbound = false, bool iranPreset = false,
-        bool perAppEnabled = true)
+        bool perAppEnabled = true, IReadOnlyList<string>? directExceptions = null)
     {
         if (configContent.IsNullOrEmpty())
         {
@@ -203,6 +203,21 @@ public static class CustomConfigInboundInjector
             // with an all-Custom group the toggle was on and banking/gov
             // sites still went through the tunnel and did not open.
             var prepend = new List<JsonObject>();
+            // SaeidN S21: «استثناهای مستقیم» ahead of TUN/Per-App, the Iran
+            // preset and the config's own rules, preset on or off.
+            if (!onlyLocalInbound && directExceptions is { Count: > 0 })
+            {
+                try
+                {
+                    var (exChanged, exRules) = EnsureDirectExceptions(root, directExceptions);
+                    changed |= exChanged;
+                    prepend.AddRange(exRules);
+                }
+                catch (Exception ex)
+                {
+                    Logging.SaveLog($"CustomConfigInboundInjector: direct exceptions injection failed: {ex}");
+                }
+            }
             if (tunEnabled && tun != null)
             {
                 try
@@ -639,6 +654,76 @@ public static class CustomConfigInboundInjector
             Logging.SaveLog($"CustomConfigInboundInjector: Per-App hot toggle skipped ({ex.Message})");
             return false;
         }
+    }
+
+    // SaeidN S21: the user's direct exceptions inside a Custom (Xray)
+    // config: direct outbound ensured, one domain rule + one IP rule at
+    // the very top of routing. Injected into the generated copy only;
+    // editing the list regenerates from the untouched source config.
+    private static (bool Changed, List<JsonObject> Rules) EnsureDirectExceptions(
+        JsonObject root, IReadOnlyList<string> rawEntries)
+    {
+        var entries = DirectExceptionsLogic.Parse(rawEntries).Entries;
+        if (entries.Count == 0)
+        {
+            return (false, []);
+        }
+        var outbounds = root["outbounds"] as JsonArray;
+        if (outbounds != null
+            && outbounds.OfType<JsonObject>().Any(t => Str(t, "type") != null)
+            && !outbounds.OfType<JsonObject>().Any(t => Str(t, "protocol") != null))
+        {
+            Logging.SaveLog("CustomConfigInboundInjector: direct exceptions not applied to sing-box-shaped custom config");
+            return (false, []);
+        }
+
+        var changed = false;
+        if (outbounds == null)
+        {
+            outbounds = [];
+            root["outbounds"] = outbounds;
+        }
+        if (!HasOutbound(root, Global.DirectTag))
+        {
+            outbounds.Add(new JsonObject
+            {
+                ["tag"] = Global.DirectTag,
+                ["protocol"] = "freedom",
+                ["settings"] = new JsonObject { ["domainStrategy"] = "UseIP" },
+            });
+            changed = true;
+        }
+
+        var domains = entries.Select(t => t.XrayDomain)
+            .Where(t => t != null).Cast<string>().ToList();
+        var ips = entries.Select(t => t.XrayIp)
+            .Where(t => t != null).Cast<string>().ToList();
+        if (ips.Count > 0)
+        {
+            var routing = root["routing"] as JsonObject;
+            if (routing == null)
+            {
+                routing = new JsonObject();
+                root["routing"] = routing;
+            }
+            var strategy = Str(routing, "domainStrategy");
+            if (strategy == null || strategy.Equals("AsIs", StringComparison.OrdinalIgnoreCase))
+            {
+                SetCanonical(routing, "domainStrategy", "IPIfNonMatch");
+                changed = true;
+            }
+        }
+
+        var rules = new List<JsonObject>();
+        if (domains.Count > 0)
+        {
+            rules.Add(Rule(("domain", Strings(domains)), ("outboundTag", Global.DirectTag)));
+        }
+        if (ips.Count > 0)
+        {
+            rules.Add(Rule(("ip", Strings(ips)), ("outboundTag", Global.DirectTag)));
+        }
+        return (true, rules);
     }
 
     // SaeidN S11: Iran preset inside a Custom (Xray) config: direct
