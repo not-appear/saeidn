@@ -6,6 +6,35 @@ public partial class CoreConfigV2rayService
     {
         try
         {
+            // SaeidN S21: «استثناهای مستقیم» first of all user-facing rules —
+            // ahead of the Per-App balancer, the Iran-preset routing set and
+            // any manual routing set, in TUN and proxy mode alike. (GenDns
+            // still inserts the DNS module's own inbound rules above these;
+            // those are internal queries, not user traffic.)
+            var directExceptions = DirectExceptionsLogic.EntriesOf(_config);
+            if (directExceptions.Count > 0)
+            {
+                var domains = directExceptions.Select(t => t.XrayDomain)
+                    .Where(t => t != null).Cast<string>().ToList();
+                var ips = directExceptions.Select(t => t.XrayIp)
+                    .Where(t => t != null).Cast<string>().ToList();
+                if (domains.Count > 0)
+                {
+                    _coreConfig.routing.rules.Add(new()
+                    {
+                        domain = domains,
+                        outboundTag = Global.DirectTag,
+                    });
+                }
+                if (ips.Count > 0)
+                {
+                    _coreConfig.routing.rules.Add(new()
+                    {
+                        ip = ips,
+                        outboundTag = Global.DirectTag,
+                    });
+                }
+            }
             if (context.IsTunEnabled)
             {
                 var tunRules = JsonUtils.Deserialize<List<RulesItem4Ray>>(EmbedUtils.GetEmbedText(Global.V2raySampleTunRules));
@@ -104,6 +133,14 @@ public partial class CoreConfigV2rayService
                         var item2 = JsonUtils.Deserialize<RulesItem4Ray>(JsonUtils.Serialize(item));
                         GenRoutingUserRule(item2);
                     }
+                }
+                // S21: an IP exception must also catch a domain that
+                // resolves into it; AsIs never resolves for routing.
+                if (directExceptions.Any(t => t.XrayIp != null)
+                    && (_coreConfig.routing.domainStrategy.IsNullOrEmpty()
+                        || _coreConfig.routing.domainStrategy == Global.AsIs))
+                {
+                    _coreConfig.routing.domainStrategy = Global.IPIfNonMatch;
                 }
                 var balancerTagList = _coreConfig.routing.balancers
                     ?.Select(p => p.tag)

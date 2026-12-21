@@ -310,6 +310,12 @@ public partial class MainWindowViewModel : MyReactiveObject
         SmartSelectService.Instance.DefaultServerChangedAsync =
             indexId => ProfilesViewModel.SelectDefaultProfileAsync(indexId);
 
+        // SaeidN S21: «برو به کانفیگ فعال» from the status bar.
+        StatusBarViewModel.GoToActiveRequested
+            .AsObservable()
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
+            .SubscribeAsync(async _ => await ProfilesViewModel.GoToActiveProfileAsync());
+
         var vmReloadRequestedList = new List<IObservable<RxVoid>>
         {
             ProfilesViewModel.ReloadRequested.AsObservable(),
