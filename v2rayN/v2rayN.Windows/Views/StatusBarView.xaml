@@ -213,16 +213,27 @@
                             Content="{x:Static resx:ResUI.TbSmartSelect}"
                             Style="{StaticResource MaterialDesignOutlinedButton}"
                             ToolTip="{x:Static resx:ResUI.TbSmartSelectHint}" />
-                        <Button
-                            x:Name="btnDirectExceptions"
+                        <!-- SaeidN S23: Own List pill toggle (green = on) + pencil to edit -->
+                        <ToggleButton
+                            x:Name="togOwnList"
                             Height="30"
                             Margin="6,0,0,0"
                             Padding="10,0"
                             VerticalAlignment="Center"
+                            AutomationProperties.Name="Own List"
+                            Style="{StaticResource StatusBarPillToggle}"
+                            ToolTip="سایت‌ها و آی‌پی‌هایی که مستقیم رد می‌شوند؛ کلیک یعنی روشن/خاموش، ویرایش با دکمه مداد" />
+                        <Button
+                            x:Name="btnOwnListEdit"
+                            Height="30"
+                            Margin="4,0,0,0"
+                            Padding="8,0"
+                            VerticalAlignment="Center"
                             materialDesign:ButtonAssist.CornerRadius="15"
-                            AutomationProperties.Name="استثناهای مستقیم"
+                            AutomationProperties.Name="Edit Own List"
+                            Content="✎"
                             Style="{StaticResource MaterialDesignOutlinedButton}"
-                            ToolTip="سایت‌ها و آی‌پی‌هایی که همیشه مستقیم رد می‌شوند؛ برای ویرایش کلیک کنید" />
+                            ToolTip="ویرایش لیست Own List" />
                     </StackPanel>
                 </Border>
 
