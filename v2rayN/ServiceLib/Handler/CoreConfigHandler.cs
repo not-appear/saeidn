@@ -95,7 +95,9 @@ public static class CoreConfigHandler
                     iranPreset: config.SmartItem?.IranPresetEnabled == true,
                     perAppEnabled: config.PerAppItem?.Enabled == true,
                     // SaeidN S21: direct exceptions apply to Custom too
-                    directExceptions: config.DirectExceptionsItem?.Entries);
+                    // S23: EntriesOf is empty while Own List is off
+                    directExceptions: DirectExceptionsLogic.EntriesOf(config)
+                        .Select(t => t.Text).ToList());
                 if (migrated != customContent)
                 {
                     await File.WriteAllTextAsync(fileName, migrated);
