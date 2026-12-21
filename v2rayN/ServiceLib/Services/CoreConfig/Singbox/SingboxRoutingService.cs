@@ -180,6 +180,55 @@ public partial class CoreConfigSingboxService
                 }
             }
 
+            // SaeidN S21: «استثناهای مستقیم» — after sniff/DNS-hijack (so a
+            // domain is known) and ahead of clash-mode, the Iran-preset
+            // routing set and every user rule, TUN and proxy mode alike.
+            var directExceptions = DirectExceptionsLogic.EntriesOf(_config);
+            if (directExceptions.Count > 0)
+            {
+                var suffixes = directExceptions
+                    .Where(t => t.Kind == DirectExceptionKind.DomainSuffix)
+                    .Select(t => t.Value).ToList();
+                var fulls = directExceptions
+                    .Where(t => t.Kind == DirectExceptionKind.DomainFull)
+                    .Select(t => t.Value).ToList();
+                var keywords = directExceptions
+                    .Where(t => t.Kind == DirectExceptionKind.DomainKeyword)
+                    .Select(t => t.Value).ToList();
+                var geosites = directExceptions
+                    .Where(t => t.Kind == DirectExceptionKind.Geosite)
+                    .Select(t => t.Value).ToList();
+                var geoips = directExceptions
+                    .Where(t => t.Kind == DirectExceptionKind.Geoip)
+                    .Select(t => t.Value).ToList();
+                var cidrs = directExceptions
+                    .Where(t => t.Kind == DirectExceptionKind.IpCidr)
+                    .Select(t => t.Value).ToList();
+                if (suffixes.Count + fulls.Count + keywords.Count + geosites.Count > 0)
+                {
+                    _coreConfig.route.rules.Add(new()
+                    {
+                        outbound = Global.DirectTag,
+                        domain_suffix = suffixes.Count > 0 ? suffixes : null,
+                        domain = fulls.Count > 0 ? fulls : null,
+                        domain_keyword = keywords.Count > 0 ? keywords : null,
+                        geosite = geosites.Count > 0 ? geosites : null,
+                    });
+                }
+                if (cidrs.Count + geoips.Count > 0)
+                {
+                    // Resolve first so a domain landing in an excepted
+                    // range matches too, not only bare-IP connections.
+                    _coreConfig.route.rules.Add(new() { action = "resolve" });
+                    _coreConfig.route.rules.Add(new()
+                    {
+                        outbound = Global.DirectTag,
+                        ip_cidr = cidrs.Count > 0 ? cidrs : null,
+                        geoip = geoips.Count > 0 ? geoips : null,
+                    });
+                }
+            }
+
             var hostsDomains = new List<string>();
             if (rawDNSItem is not { Enabled: true })
             {

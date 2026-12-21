@@ -121,6 +121,11 @@ public static class ConfigTextHandler
         config.SmartItem.Health ??= [];
         config.SmartItem.Networks ??= [];
         config.PerAppItem.Apps ??= ["firefox.exe"];
+        // SaeidN S21: direct exceptions default to an empty list; a restored
+        // or hand-edited list is normalized so generation never sees junk.
+        config.DirectExceptionsItem ??= new DirectExceptionsItem();
+        config.DirectExceptionsItem.Entries =
+            DirectExceptionsLogic.Parse(config.DirectExceptionsItem.Entries).Texts;
         config.GuiItem ??= new();
         if (!Global.RootCertProviders.Contains(config.GuiItem.RootCertProvider))
         {

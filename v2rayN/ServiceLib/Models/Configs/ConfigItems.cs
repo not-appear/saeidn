@@ -172,6 +172,16 @@ public class PerAppItem
     public List<string> Apps { get; set; } = ["firefox.exe"];
 }
 
+// SaeidN S21: «استثناهای مستقیم» — domains/IPs the user lists by hand that
+// always go direct, ahead of every routing set and the Iran preset, in TUN
+// and proxy mode alike. Edited in the window behind the status-bar button
+// (one entry per line); stored here in guiNConfig.json, so backup/restore
+// carries the list. Entries are stored normalized (see DirectExceptionsLogic).
+public class DirectExceptionsItem
+{
+    public List<string> Entries { get; set; } = [];
+}
+
 public class SpeedTestItem
 {
     public int SpeedTestTimeout { get; set; }
