@@ -9,7 +9,7 @@
     xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
     Title="استثناهای مستقیم"
     Width="520"
-    Height="520"
+    Height="580"
     x:TypeArguments="vms:DirectExceptionsViewModel"
     ShowInTaskbar="False"
     Style="{StaticResource WindowGlobal}"
@@ -27,7 +27,7 @@
             DockPanel.Dock="Top"
             FlowDirection="LeftToRight"
             Opacity="0.7"
-            Text="example.com&#x0a;domain:example.ir&#x0a;192.168.1.9&#x0a;10.0.0.0/8"
+            Text="example.com&#x0a;*.example.com&#x0a;domain:example.ir&#x0a;192.168.1.9&#x0a;192.168.14.*&#x0a;192.168.14.1-192.168.14.254&#x0a;10.0.0.0/8"
             TextWrapping="Wrap" />
         <TextBlock
             x:Name="txtError"
