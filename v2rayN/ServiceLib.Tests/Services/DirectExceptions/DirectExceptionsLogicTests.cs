@@ -229,8 +229,10 @@ public class DirectExceptionsLogicTests
             Directory.CreateDirectory(restoredDir);
             await FileUtils.ZipExtractToFile(zip, restoredDir, "")
                 .Should().BeTrue();
+            // Restore extracts flat into the config dir (entry.Name only),
+            // so guiConfigs/guiNConfig.json lands as guiNConfig.json there.
             var restored = JsonUtils.Deserialize<Config>(await File.ReadAllTextAsync(
-                Path.Combine(restoredDir, "guiConfigs", Global.ConfigFileName)));
+                Path.Combine(restoredDir, Global.ConfigFileName)));
             await restored!.DirectExceptionsItem.Enabled.Should().BeFalse();
             await restored.DirectExceptionsItem.Entries.Should().BeEquivalentTo(
                 ["example.com", "192.168.14.0/24"], CollectionOrdering.Matching);
