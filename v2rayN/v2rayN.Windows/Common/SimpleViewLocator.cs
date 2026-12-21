@@ -28,6 +28,7 @@ public class SimpleViewLocator : IViewLocator
         Register<MsgViewModel, MsgView>();
         Register<OptionSettingViewModel, OptionSettingWindow>();
         Register<PerAppPickerViewModel, PerAppPickerWindow>(); // SaeidN
+        Register<DirectExceptionsViewModel, DirectExceptionsWindow>(); // SaeidN S21
         Register<DiagnosticsViewModel, DiagnosticsWindow>(); // SaeidN S7
         Register<ProfilesSelectViewModel, ProfilesSelectWindow>();
         Register<ProfilesViewModel, ProfilesView>();

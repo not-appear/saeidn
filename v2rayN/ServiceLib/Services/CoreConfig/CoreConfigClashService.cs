@@ -142,6 +142,9 @@ public class CoreConfigClashService(Config config, bool isTunEnabled, bool isCon
                 Logging.SaveLog($"{_tag}-Mixin", ex);
             }
 
+            // SaeidN S21: «استثناهای مستقیم» above everything, mixin included.
+            ApplyDirectExceptions(fileContent);
+
             //// Mihomo parses plain values such as 815458e4 as floats, so quote REALITY short IDs.
             //var originalRealityShortIds = new List<(Dictionary<object, object> RealityOptions, string ShortId)>();
             //if (fileContent.GetValueOrDefault("proxies") is List<object> proxies)
@@ -195,6 +198,28 @@ public class CoreConfigClashService(Config config, bool isTunEnabled, bool isCon
             return;
         }
         fileContent.Children[new YamlScalarNode("find-process-mode")] = new YamlScalarNode("always");
+        var rulesKey = new YamlScalarNode("rules");
+        if (!fileContent.Children.TryGetValue(rulesKey, out var existing)
+            || existing is not YamlSequenceNode sequence)
+        {
+            sequence = new YamlSequenceNode();
+            fileContent.Children[rulesKey] = sequence;
+        }
+        for (var i = rules.Count - 1; i >= 0; i--)
+        {
+            sequence.Children.Insert(0, new YamlScalarNode(rules[i]));
+        }
+    }
+
+    // SaeidN S21: prepend the user's direct exceptions as DIRECT rules.
+    private void ApplyDirectExceptions(YamlMappingNode fileContent)
+    {
+        var rules = DirectExceptionsLogic.EntriesOf(config)
+            .Select(t => t.ClashRule).ToList();
+        if (rules.Count == 0)
+        {
+            return;
+        }
         var rulesKey = new YamlScalarNode("rules");
         if (!fileContent.Children.TryGetValue(rulesKey, out var existing)
             || existing is not YamlSequenceNode sequence)

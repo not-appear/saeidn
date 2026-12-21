@@ -93,7 +93,9 @@ public static class CoreConfigHandler
                     config.PerAppItem?.Apps,
                     // SaeidN S11: Iran preset applies to Custom configs too
                     iranPreset: config.SmartItem?.IranPresetEnabled == true,
-                    perAppEnabled: config.PerAppItem?.Enabled == true);
+                    perAppEnabled: config.PerAppItem?.Enabled == true,
+                    // SaeidN S21: direct exceptions apply to Custom too
+                    directExceptions: config.DirectExceptionsItem?.Entries);
                 if (migrated != customContent)
                 {
                     await File.WriteAllTextAsync(fileName, migrated);

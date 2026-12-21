@@ -35,6 +35,10 @@ public partial class ProfilesViewModel : MyReactiveObject
     // the button of a run started after it.
     private int _speedTestGeneration;
     private string? _pendingSelectIndexId;
+    // SaeidN S21: go-to-active switches the group itself and refreshes
+    // deterministically; the selection-change subscription must not also
+    // fire a coalesced refresh that swaps the list after the scroll.
+    private bool _suppressSubChange;
 
     // SaeidN: IndexId -> row, rebuilt on each refresh, so speed-test and
     // statistics updates over 10k+ rows are O(1) instead of a linear scan.
@@ -193,7 +197,8 @@ public partial class ProfilesViewModel : MyReactiveObject
             });
         this.WhenAnyValue(x => x.SelectedSub)
             .DistinctUntilChanged()
-            .Where(y => y != null && !y.Remarks.IsNullOrEmpty() && _config.SubIndexId != y.Id)
+            .Where(y => y != null && !y.Remarks.IsNullOrEmpty() && _config.SubIndexId != y.Id
+                        && !_suppressSubChange)
             .SubscribeAsync(async _ => await SubSelectedChangedAsync());
         this.WhenAnyValue(x => x.SelectedMoveToGroup)
             .Where(y => y != null && !y.Remarks.IsNullOrEmpty())
@@ -618,6 +623,52 @@ public partial class ProfilesViewModel : MyReactiveObject
             .ToTask()
             .ConfigureAwait(false);
         await ScrollToSelectedInteraction.HandleSafe(RxVoid.Default);
+    }
+
+    /// <summary>
+    /// SaeidN S21: «برو به کانفیگ فعال» — switch to the active config's
+    /// subscription (even when another group is on screen), clear any
+    /// filter that would hide it, then select + scroll to its row.
+    /// </summary>
+    public async Task GoToActiveProfileAsync()
+    {
+        var active = await ConfigTextHandler.GetDefaultServer();
+        if (active == null || active.IndexId.IsNullOrEmpty())
+        {
+            return;
+        }
+        if (SubItems.Count == 0)
+        {
+            await RefreshSubscriptions();
+        }
+        // The active config's own group; the synthetic "All" group (first,
+        // empty id) when it has no sub or its sub is gone.
+        var target = (active.Subid.IsNotEmpty()
+                          ? SubItems.FirstOrDefault(t => t.Id == active.Subid)
+                          : null)
+                      ?? SubItems.FirstOrDefault();
+        _suppressSubChange = true;
+        try
+        {
+            if (target != null)
+            {
+                SelectedSub = target;
+            }
+            _config.SubIndexId = target?.Id;
+            // Clear the filter without triggering its refresh subscription.
+            _serverFilter = string.Empty;
+            if (ServerFilter.IsNotEmpty())
+            {
+                ServerFilter = string.Empty;
+            }
+        }
+        finally
+        {
+            _suppressSubChange = false;
+        }
+        _pendingSelectIndexId = active.IndexId;
+        await RefreshServersBiz();
+        await SelectDefaultProfileAsync(active.IndexId);
     }
 
     // SaeidN S19: refill ServerCount on the existing group items (the

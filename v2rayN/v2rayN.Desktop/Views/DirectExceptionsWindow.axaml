@@ -1,0 +1,61 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.DirectExceptionsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="استثناهای مستقیم"
+    Width="520"
+    Height="520"
+    x:DataType="vms:DirectExceptionsViewModel"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <DockPanel Margin="{StaticResource Margin8}">
+        <TextBlock
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            FlowDirection="RightToLeft"
+            Text="هر سایت یا آی‌پی که اینجا بنویسید همیشه مستقیم رد می‌شود و وی‌پی‌ان رویش اعمال نمی‌شود؛ در همه حالت‌ها، چه پریست ایران روشن باشد چه خاموش. هر مورد در یک خط؛ هر وقت خواستید اضافه، ویرایش یا حذف کنید."
+            TextWrapping="Wrap" />
+        <TextBlock
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            Opacity="0.7"
+            Text="example.com&#x0a;domain:example.ir&#x0a;192.168.1.9&#x0a;10.0.0.0/8"
+            TextWrapping="Wrap" />
+        <TextBlock
+            x:Name="txtError"
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Bottom"
+            FlowDirection="RightToLeft"
+            Foreground="Red"
+            TextWrapping="Wrap" />
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            HorizontalAlignment="Center"
+            DockPanel.Dock="Bottom"
+            Orientation="Horizontal">
+            <Button
+                x:Name="btnSave"
+                MinWidth="100"
+                Content="{x:Static resx:ResUI.TbConfirm}"
+                IsDefault="True" />
+            <Button
+                x:Name="btnCancel"
+                MinWidth="100"
+                Margin="{StaticResource MarginLr8}"
+                Content="{x:Static resx:ResUI.TbCancel}"
+                IsCancel="True" />
+        </StackPanel>
+        <TextBox
+            x:Name="txtEntries"
+            Margin="{StaticResource Margin4}"
+            AcceptsReturn="True"
+            AcceptsTab="False"
+            FontFamily="Consolas, monospace"
+            TextWrapping="NoWrap" />
+    </DockPanel>
+</Window>

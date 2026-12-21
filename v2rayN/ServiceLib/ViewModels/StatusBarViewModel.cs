@@ -12,6 +12,8 @@ public partial class StatusBarViewModel : MyReactiveObject
     public static StatusBarViewModel Instance => _instance.Value;
 
     public EventChannel<RxVoid> ReloadRequested { get; } = new();
+    // SaeidN S21: «برو به کانفیگ فعال» — MainWindow routes this to the grid
+    public EventChannel<RxVoid> GoToActiveRequested { get; } = new();
     public EventChannel<RxVoid> AddServerViaScanRequested { get; } = new();
     public EventChannel<RxVoid> AddServerViaClipboardRequested { get; } = new();
 
@@ -71,6 +73,14 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial string RunningServerDisplay { get; set; }
 
+    // SaeidN S21: always-visible active config + its subscription, e.g.
+    // «کانفیگ فعال: X — اشتراک: Y». He pressed start and could not tell
+    // which config was active or which sub it belonged to.
+    [Reactive]
+    public partial string ActiveConfigText { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> GoToActiveCmd { get; }
+
     [Reactive]
     public partial string RunningServerToolTipText { get; set; }
 
@@ -99,6 +109,12 @@ public partial class StatusBarViewModel : MyReactiveObject
     public partial string PerAppAppsText { get; set; }
 
     public ReactiveCommand<RxVoid, RxVoid> PerAppAppsCmd { get; }
+
+    // SaeidN S21: «استثناهای مستقیم (n)» button, opens the list editor
+    [Reactive]
+    public partial string DirectExceptionsText { get; set; }
+
+    public ReactiveCommand<RxVoid, RxVoid> DirectExceptionsCmd { get; }
 
     // SaeidN S7: network diagnostics window
     public ReactiveCommand<RxVoid, RxVoid> DiagnosticsCmd { get; }
@@ -188,6 +204,10 @@ public partial class StatusBarViewModel : MyReactiveObject
             .SubscribeAsync(async _ => await DoEnablePerApp());
         RefreshPerAppAppsText();
         PerAppAppsCmd = ReactiveCommand.CreateFromTask(OpenPerAppPickerAsync);
+        RefreshDirectExceptionsText();
+        DirectExceptionsCmd = ReactiveCommand.CreateFromTask(OpenDirectExceptionsAsync);
+        ActiveConfigText = FormatActiveConfigText(null, null);
+        GoToActiveCmd = ReactiveCommand.Create(() => GoToActiveRequested.Publish());
         DiagnosticsCmd = ReactiveCommand.CreateFromTask(OpenDiagnosticsAsync);
 
         // SaeidN S8: smart select button, auto-fallback toggle, Iran preset toggle
@@ -363,6 +383,18 @@ public partial class StatusBarViewModel : MyReactiveObject
         await Task.Delay(1000);
     }
 
+    // SaeidN S21: «کانفیگ فعال: نام — اشتراک: نام اشتراک», always visible.
+    public static string FormatActiveConfigText(string? remarks, string? subRemarks)
+    {
+        if (remarks.IsNullOrEmpty())
+        {
+            return "کانفیگ فعال: —";
+        }
+        return subRemarks.IsNullOrEmpty()
+            ? $"کانفیگ فعال: {remarks}"
+            : $"کانفیگ فعال: {remarks} — اشتراک: {subRemarks}";
+    }
+
     public async Task RefreshServersBiz()
     {
         //display running server
@@ -371,11 +403,16 @@ public partial class StatusBarViewModel : MyReactiveObject
         {
             RunningServerDisplay = running.GetSummary();
             RunningServerToolTipText = GetRunningServerToolTipText(RunningServerDisplay);
+            var sub = running.Subid.IsNotEmpty()
+                ? await ConfigDbQuery.GetSubItem(running.Subid)
+                : null;
+            ActiveConfigText = FormatActiveConfigText(running.Remarks, sub?.Remarks);
         }
         else
         {
             RunningServerDisplay = ResUI.CheckServerSettings;
             RunningServerToolTipText = GetRunningServerToolTipText(RunningServerDisplay);
+            ActiveConfigText = FormatActiveConfigText(null, null);
         }
     }
 
@@ -588,6 +625,27 @@ public partial class StatusBarViewModel : MyReactiveObject
         {
             RefreshPerAppAppsText();
             if (_config.TunModeItem.EnableTun)
+            {
+                ReloadRequested.Publish();
+            }
+        }
+    }
+
+    private void RefreshDirectExceptionsText()
+    {
+        DirectExceptionsText =
+            $"استثناهای مستقیم ({DirectExceptionsLogic.EntriesOf(_config).Count})";
+    }
+
+    // SaeidN S21: edit the direct-exceptions list; a save reloads the
+    // running core so new entries apply immediately in every mode.
+    private async Task OpenDirectExceptionsAsync()
+    {
+        var editor = new DirectExceptionsViewModel();
+        if (await AppManager.Instance.WindowDialog.ShowDialogAsync(editor) == true)
+        {
+            RefreshDirectExceptionsText();
+            if (CoreManager.Instance.IsCoreRunning)
             {
                 ReloadRequested.Publish();
             }

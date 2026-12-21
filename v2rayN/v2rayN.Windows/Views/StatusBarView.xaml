@@ -213,6 +213,16 @@
                             Content="{x:Static resx:ResUI.TbSmartSelect}"
                             Style="{StaticResource MaterialDesignOutlinedButton}"
                             ToolTip="{x:Static resx:ResUI.TbSmartSelectHint}" />
+                        <Button
+                            x:Name="btnDirectExceptions"
+                            Height="30"
+                            Margin="6,0,0,0"
+                            Padding="10,0"
+                            VerticalAlignment="Center"
+                            materialDesign:ButtonAssist.CornerRadius="15"
+                            AutomationProperties.Name="استثناهای مستقیم"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            ToolTip="سایت‌ها و آی‌پی‌هایی که همیشه مستقیم رد می‌شوند؛ برای ویرایش کلیک کنید" />
                     </StackPanel>
                 </Border>
 
@@ -301,9 +311,25 @@
                             <TextBlock x:Name="txtInboundLanDisplay" Style="{StaticResource StatusbarItem}" />
                         </StackPanel>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="txtRunningServerDisplay" Style="{StaticResource StatusbarItem}" TextTrimming="CharacterEllipsis" />
+                            <!-- SaeidN S21: always-visible active config + its subscription -->
+                            <TextBlock
+                                x:Name="txtActiveConfig"
+                                FontWeight="SemiBold"
+                                Style="{StaticResource StatusbarItem}"
+                                TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="txtRunningInfoDisplay" Style="{StaticResource StatusbarItem}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
+                        <Button
+                            x:Name="btnGoToActive"
+                            Height="30"
+                            Margin="10,0,0,0"
+                            Padding="10,0"
+                            VerticalAlignment="Center"
+                            materialDesign:ButtonAssist.CornerRadius="15"
+                            AutomationProperties.Name="برو به کانفیگ فعال"
+                            Content="برو به کانفیگ فعال"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            ToolTip="به اشتراک کانفیگ فعال می‌رود و ردیفش را نشان می‌دهد" />
                     </StackPanel>
                 </Border>
             </DockPanel>
