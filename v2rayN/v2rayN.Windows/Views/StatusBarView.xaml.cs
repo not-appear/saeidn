@@ -72,9 +72,10 @@ public partial class StatusBarView
             this.BindCommand(ViewModel, vm => vm.DiagnosticsCmd, v => v.btnDiagnostics).DisposeWith(disposables); // SaeidN S7
             // SaeidN S8: smart select + auto-fallback + Iran preset
             this.BindCommand(ViewModel, vm => vm.SmartSelectCmd, v => v.btnSmartSelect).DisposeWith(disposables);
-            // SaeidN S21: direct-exceptions editor (code-behind bind, no DataContext)
-            this.BindCommand(ViewModel, vm => vm.DirectExceptionsCmd, v => v.btnDirectExceptions).DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.DirectExceptionsText, v => v.btnDirectExceptions.Content).DisposeWith(disposables);
+            // SaeidN S23: Own List toggle + editor (code-behind bind, no DataContext)
+            this.Bind(ViewModel, vm => vm.EnableOwnList, v => v.togOwnList.IsChecked).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.OwnListText, v => v.togOwnList.Content).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.OwnListEditCmd, v => v.btnOwnListEdit).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableSmartAuto, v => v.togSmartAuto.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableIranPreset, v => v.togIranPreset.IsChecked).DisposeWith(disposables);
 

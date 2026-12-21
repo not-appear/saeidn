@@ -164,4 +164,83 @@ public class DirectExceptionsLogicTests
         await StatusBarViewModel.FormatActiveConfigText(null, null)
             .Should().BeEqualTo("کانفیگ فعال: —");
     }
+
+    [Test]
+    public async Task OwnList_ToggleOff_KeepsEntriesButInjectsNothing()
+    {
+        var config = new Config
+        {
+            DirectExceptionsItem = new DirectExceptionsItem
+            {
+                Enabled = false,
+                Entries = ["example.com", "192.168.14.0/24"],
+            },
+        };
+        // Off: nothing effective anywhere EntriesOf feeds (Xray/sing-box/
+        // Clash/Custom), but the list and its count survive for the label.
+        await DirectExceptionsLogic.EntriesOf(config).Count.Should().BeEqualTo(0);
+        await DirectExceptionsLogic.StoredCountOf(config).Should().BeEqualTo(2);
+        config.DirectExceptionsItem.Enabled = true;
+        await DirectExceptionsLogic.EntriesOf(config).Count.Should().BeEqualTo(2);
+    }
+
+    [Test]
+    public async Task OwnList_OldConfigWithoutFlag_DefaultsOn()
+    {
+        // S21/S22 guiNConfig.json has no Enabled flag; the list must stay
+        // active after upgrading, not silently switch itself off.
+        var restored = JsonUtils.Deserialize<Config>(
+            """{"DirectExceptionsItem":{"Entries":["example.com"]}}""");
+        await restored!.DirectExceptionsItem.Enabled.Should().BeTrue();
+        await DirectExceptionsLogic.EntriesOf(restored).Count.Should().BeEqualTo(1);
+    }
+
+    [Test]
+    public async Task OwnList_SurvivesBackupZipRoundTrip()
+    {
+        // Mirror BackupAndRestoreViewModel: the whole config dir is zipped
+        // under guiConfigs/, guiNConfig.json inside it. The Own List
+        // entries AND the on/off state must come back from that zip, so a
+        // restore never means retyping the list.
+        var config = new Config
+        {
+            DirectExceptionsItem = new DirectExceptionsItem
+            {
+                Enabled = false,
+                Entries = ["example.com", "192.168.14.0/24"],
+            },
+        };
+        var root = Path.Combine(Path.GetTempPath(),
+            "saeidn-ownlist-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var guiConfigs = Path.Combine(root, "src", "guiConfigs");
+            Directory.CreateDirectory(guiConfigs);
+            await File.WriteAllTextAsync(
+                Path.Combine(guiConfigs, Global.ConfigFileName),
+                JsonUtils.Serialize(config));
+            var zip = Path.Combine(root, "backup.zip");
+            await FileUtils.CreateFromDirectory(
+                Path.Combine(root, "src"), zip).Should().BeTrue();
+            await FileUtils.GetFilesFromZip(zip)!
+                .Any(t => t.Contains("guiConfigs")).Should().BeTrue();
+
+            var restoredDir = Path.Combine(root, "restored");
+            Directory.CreateDirectory(restoredDir);
+            await FileUtils.ZipExtractToFile(zip, restoredDir, "")
+                .Should().BeTrue();
+            var restored = JsonUtils.Deserialize<Config>(await File.ReadAllTextAsync(
+                Path.Combine(restoredDir, "guiConfigs", Global.ConfigFileName)));
+            await restored!.DirectExceptionsItem.Enabled.Should().BeFalse();
+            await restored.DirectExceptionsItem.Entries.Should().BeEquivalentTo(
+                ["example.com", "192.168.14.0/24"], CollectionOrdering.Matching);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
 }

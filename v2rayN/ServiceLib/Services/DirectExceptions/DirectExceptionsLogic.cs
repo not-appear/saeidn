@@ -134,9 +134,18 @@ public static class DirectExceptionsLogic
         return new DirectExceptionsParseResult(entries, invalid);
     }
 
-    /// <summary>The effective entries of a config (invalid stored values ignored).</summary>
+    /// <summary>The effective entries of a config (invalid stored values
+    /// ignored). Empty while the Own List toggle is off (S23): the list is
+    /// kept, it just stops being injected anywhere.</summary>
     public static List<DirectExceptionEntry> EntriesOf(Config? config)
-        => Parse(config?.DirectExceptionsItem?.Entries).Entries;
+        => config?.DirectExceptionsItem is { Enabled: true } item
+            ? Parse(item.Entries).Entries
+            : [];
+
+    /// <summary>How many entries the list holds, on or off — for the
+    /// "Own List (n)" button label.</summary>
+    public static int StoredCountOf(Config? config)
+        => Parse(config?.DirectExceptionsItem?.Entries).Entries.Count;
 
     private static string StripComment(string line)
     {

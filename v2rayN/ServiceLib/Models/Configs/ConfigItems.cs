@@ -179,6 +179,10 @@ public class PerAppItem
 // carries the list. Entries are stored normalized (see DirectExceptionsLogic).
 public class DirectExceptionsItem
 {
+    // SaeidN S23: the "Own List" pill toggle. Default true so lists saved
+    // by S21/S22 (no flag in guiNConfig.json) stay active; turning it off
+    // keeps the entries but stops injecting them.
+    public bool Enabled { get; set; } = true;
     public List<string> Entries { get; set; } = [];
 }
 
