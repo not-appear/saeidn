@@ -1,0 +1,71 @@
+<base:WindowBase
+    x:Class="v2rayN.Views.DirectExceptionsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="clr-namespace:v2rayN.Base"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="استثناهای مستقیم"
+    Width="520"
+    Height="520"
+    x:TypeArguments="vms:DirectExceptionsViewModel"
+    ShowInTaskbar="False"
+    Style="{StaticResource WindowGlobal}"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <DockPanel Margin="{StaticResource Margin8}">
+        <TextBlock
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            FlowDirection="RightToLeft"
+            Text="هر سایت یا آی‌پی که اینجا بنویسید همیشه مستقیم رد می‌شود و وی‌پی‌ان رویش اعمال نمی‌شود؛ در همه حالت‌ها، چه پریست ایران روشن باشد چه خاموش. هر مورد در یک خط؛ هر وقت خواستید اضافه، ویرایش یا حذف کنید."
+            TextWrapping="Wrap" />
+        <TextBlock
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            FlowDirection="LeftToRight"
+            Opacity="0.7"
+            Text="example.com&#x0a;domain:example.ir&#x0a;192.168.1.9&#x0a;10.0.0.0/8"
+            TextWrapping="Wrap" />
+        <TextBlock
+            x:Name="txtError"
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Bottom"
+            FlowDirection="RightToLeft"
+            Foreground="Red"
+            TextWrapping="Wrap" />
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            HorizontalAlignment="Center"
+            DockPanel.Dock="Bottom"
+            Orientation="Horizontal">
+            <Button
+                x:Name="btnSave"
+                MinWidth="100"
+                Content="{x:Static resx:ResUI.TbConfirm}"
+                IsDefault="True"
+                Style="{StaticResource DefButton}" />
+            <Button
+                x:Name="btnCancel"
+                MinWidth="100"
+                Margin="{StaticResource MarginLeftRight8}"
+                Content="{x:Static resx:ResUI.TbCancel}"
+                IsCancel="true"
+                Style="{StaticResource DefButton}" />
+        </StackPanel>
+        <TextBox
+            x:Name="txtEntries"
+            Margin="{StaticResource Margin4}"
+            AcceptsReturn="True"
+            AcceptsTab="False"
+            AutomationProperties.Name="استثناهای مستقیم"
+            FlowDirection="LeftToRight"
+            FontFamily="Consolas"
+            HorizontalScrollBarVisibility="Auto"
+            Style="{StaticResource DefTextBox}"
+            TextWrapping="NoWrap"
+            VerticalScrollBarVisibility="Auto" />
+    </DockPanel>
+</base:WindowBase>

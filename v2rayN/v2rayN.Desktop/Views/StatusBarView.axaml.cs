@@ -13,7 +13,7 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
 
         _config = ConfigTextHandler.Config;
 
-        txtRunningServerDisplay.Tapped += TxtRunningServerDisplay_Tapped;
+        txtActiveConfig.Tapped += TxtRunningServerDisplay_Tapped;
         txtRunningInfoDisplay.Tapped += TxtRunningServerDisplay_Tapped;
 
         this.WhenActivated(disposables =>
@@ -21,7 +21,8 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
             //status bar
             this.OneWayBind(ViewModel, vm => vm.InboundDisplay, v => v.txtInboundDisplay.Text).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.InboundLanDisplay, v => v.txtInboundLanDisplay.Text).DisposeWith(disposables);
-            this.OneWayBind(ViewModel, vm => vm.RunningServerDisplay, v => v.txtRunningServerDisplay.Text).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.ActiveConfigText, v => v.txtActiveConfig.Text).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.GoToActiveCmd, v => v.btnGoToActive).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.RunningInfoDisplay, v => v.txtRunningInfoDisplay.Text).DisposeWith(disposables);
             ViewModel.WhenAnyValue(x => x.RunningInfoToolTipText)
                 .Subscribe(t => ToolTip.SetTip(brdRunningInfo, t)).DisposeWith(disposables);
@@ -46,6 +47,9 @@ public partial class StatusBarView : ReactiveUserControl<StatusBarViewModel>
             this.BindCommand(ViewModel, vm => vm.DiagnosticsCmd, v => v.btnDiagnostics).DisposeWith(disposables); // SaeidN S7
             // SaeidN S8: smart select + auto-fallback + Iran preset
             this.BindCommand(ViewModel, vm => vm.SmartSelectCmd, v => v.btnSmartSelect).DisposeWith(disposables);
+            // SaeidN S21: direct-exceptions editor
+            this.BindCommand(ViewModel, vm => vm.DirectExceptionsCmd, v => v.btnDirectExceptions).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.DirectExceptionsText, v => v.btnDirectExceptions.Content).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableSmartAuto, v => v.togSmartAuto.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.EnableIranPreset, v => v.togIranPreset.IsChecked).DisposeWith(disposables);
 

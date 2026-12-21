@@ -35,6 +35,8 @@ public class Config
     public PerAppItem PerAppItem { get; set; }
     // SaeidN S8: smart auto-select + Iran preset settings/health
     public SmartItem SmartItem { get; set; }
+    // SaeidN S21: «استثناهای مستقیم» editable direct-exceptions list
+    public DirectExceptionsItem DirectExceptionsItem { get; set; }
     public UIItem UiItem { get; set; }
     public WebDavItem WebDavItem { get; set; }
     public List<CoreTypeItem> CoreTypeItem { get; set; }
