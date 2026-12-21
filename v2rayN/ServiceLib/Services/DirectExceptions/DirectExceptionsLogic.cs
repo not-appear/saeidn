@@ -171,6 +171,14 @@ public static class DirectExceptionsLogic
                 new DirectExceptionEntry(DirectExceptionKind.IpCidr, t)));
             return entries.Count > 0;
         }
+        if (token.Length > 0 && char.IsAsciiDigit(token[0])
+            && token.Contains('-')
+            && token.All(t => char.IsAsciiDigit(t) || t is '.' or '-'))
+        {
+            // Looked like an IP range but was not a valid one (e.g.
+            // reversed); never fall through to domain parsing.
+            return false;
+        }
         var unprefixed = token;
         var prefixColon = token.IndexOf(':');
         if (prefixColon > 0 && token[..prefixColon].All(char.IsAsciiLetter))
@@ -254,18 +262,19 @@ public static class DirectExceptionsLogic
         }
         var startBytes = startIp.GetAddressBytes();
         byte[] endBytes;
-        if (IPAddress.TryParse(endText, out var endIp)
+        // Short end first: IPAddress.TryParse("255") succeeds as 0.0.0.255.
+        if (startBytes.Length == 4 && !endText.Contains('.') && !endText.Contains(':')
+            && int.TryParse(endText, out var shortOctet)
+            && shortOctet is >= 0 and <= 255
+            && endText.All(char.IsAsciiDigit))
+        {
+            endBytes = (byte[])startBytes.Clone();
+            endBytes[3] = (byte)shortOctet;
+        }
+        else if (IPAddress.TryParse(endText, out var endIp)
             && endIp.GetAddressBytes().Length == startBytes.Length)
         {
             endBytes = endIp.GetAddressBytes();
-        }
-        else if (startBytes.Length == 4
-                 && int.TryParse(endText, out var lastOctet)
-                 && lastOctet is >= 0 and <= 255
-                 && endText.All(char.IsAsciiDigit))
-        {
-            endBytes = (byte[])startBytes.Clone();
-            endBytes[3] = (byte)lastOctet;
         }
         else
         {
