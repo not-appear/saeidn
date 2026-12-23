@@ -358,7 +358,6 @@ public class AetherUplinkConfigTests : IDisposable
         var asWritten = new[]
         {
             """{"tag": "ech-out", "protocol": "freedom", "streamSettings": {"sockopt": {"dialerProxy": "exit-node"}}}""",
-            """{"tag": "ech-out", "protocol": "socks", "settings": {"servers": [{"address": "127.0.0.1", "port": 1080}]}}""",
             """{"tag": "ech-out", "protocol": "socks", "settings": {"address": "localhost", "port": 1080}}""",
             """{"tag": "ech-out", "protocol": "freedom", "settings": {"redirect": "127.0.0.1:53"}}""",
             """{"tag": "ech-out", "protocol": "blackhole"}""",
@@ -374,6 +373,21 @@ public class AetherUplinkConfigTests : IDisposable
             await JsonNode.DeepEquals(Outbound(config, "ech-out"), JsonNode.Parse(echOutbound)).Should().BeTrue().Because(echOutbound);
             await InterfaceOf(Outbound(config, Global.AetherExitNodeTag)).Should().BeEqualTo(Uplink);
         }
+
+        // SaeidN: a loopback SOCKS ech-out written with the legacy
+        // settings.servers[] is likewise left unbound, but the legacy form
+        // itself is flattened on the way to the core: current Xray removed
+        // SOCKS/HTTP servers[] (verified against patterniha Xray v26.12.15,
+        // which rejects it and accepts the flat form).
+        const string legacySocks = """{"tag": "ech-out", "protocol": "socks", "settings": {"servers": [{"address": "127.0.0.1", "port": 1080}]}}""";
+        var legacyContext = ExitContext(TunConfig(), WithEch(Vless("germany-id", "germany", "198.51.100.9"), legacySocks));
+        Binding().Apply(legacyContext, AetherUplinkBinding.ExitRole);
+        var legacyConfig = await ExitConfig(legacyContext, new AetherExit(Node: "germany"));
+        await JsonNode.DeepEquals(
+            Outbound(legacyConfig, "ech-out"),
+            JsonNode.Parse("""{"tag": "ech-out", "protocol": "socks", "settings": {"address": "127.0.0.1", "port": 1080}}"""))
+            .Should().BeTrue().Because(legacySocks);
+        await InterfaceOf(Outbound(legacyConfig, Global.AetherExitNodeTag)).Should().BeEqualTo(Uplink);
 
         const string proxied = """{"tag": "ech-out", "protocol": "socks", "settings": {"servers": [{"address": "203.0.113.53", "port": 1080}]}, "streamSettings": {"sockopt": {"tcpKeepAliveIdle": 100}}}""";
         var proxiedContext = ExitContext(TunConfig(), WithEch(Vless("germany-id", "germany", "198.51.100.9"), proxied));
