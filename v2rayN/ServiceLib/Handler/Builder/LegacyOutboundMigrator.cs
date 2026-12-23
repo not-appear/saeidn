@@ -2,7 +2,9 @@ namespace ServiceLib.Handler.Builder;
 
 // SaeidN: current Xray (patterniha v26.12.15+) removed the legacy nested
 // outbound settings (settings.vnext[].users[] for VLESS/VMess and
-// settings.servers[] for Trojan/Shadowsocks; SOCKS/HTTP keep servers[]).
+// settings.servers[] for Trojan/Shadowsocks/SOCKS/HTTP; XTLS #7505 —
+// SOCKS/HTTP are flat address/port/user/pass now too, confirmed
+// 2026-12-23 against the same removal that broke SaeidNG 2.4.6.9).
 // Normal profiles
 // already emit flat settings, but verbatim custom configs/outbounds can
 // still carry the nested form and then the core refuses to start. Flatten
@@ -17,7 +19,7 @@ public static class LegacyOutboundMigrator
 
     private static readonly HashSet<string> ServersProtocols = new(StringComparer.OrdinalIgnoreCase)
     {
-        "trojan", "shadowsocks", "ss",
+        "trojan", "shadowsocks", "ss", "socks", "http",
     };
 
     /// <summary>Returns the migrated config, or the input unchanged when
@@ -150,7 +152,21 @@ public static class LegacyOutboundMigrator
         }
         foreach (var (key, value) in server)
         {
+            if (key == "users")
+            {
+                continue;
+            }
             CopyIfAbsent(settings, key, value);
+        }
+        // SOCKS/HTTP: servers[].users[] ({user, pass}) flattens to
+        // settings.user / settings.pass in current Xray.
+        if (server["users"] is JsonArray { Count: > 0 } users
+            && users[0] is JsonObject user)
+        {
+            foreach (var (key, value) in user)
+            {
+                CopyIfAbsent(settings, key, value);
+            }
         }
         settings.Remove("servers");
         return true;
