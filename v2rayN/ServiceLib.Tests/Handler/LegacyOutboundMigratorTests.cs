@@ -50,12 +50,24 @@ public class LegacyOutboundMigratorTests
     }
 
     [Test]
-    public async Task SocksServers_AreLeftUnchanged()
+    public async Task SocksAndHttpServers_FlattenWithUserPass()
     {
-        // SOCKS/HTTP outbounds still use settings.servers[] in current Xray
-        // (the ECH outbound relies on it).
-        const string config = """{"outbounds":[{"protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":1080}]}}]}""";
-        await LegacyOutboundMigrator.Migrate(config).Should().BeEqualTo(config);
+        // XTLS #7505 removed servers[] for SOCKS/HTTP too; current Xray
+        // takes flat address/port/user/pass (same removal that broke
+        // SaeidNG 2.4.6.9, confirmed 2026-12-23).
+        const string socks = """{"outbounds":[{"protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":1080,"users":[{"user":"u","pass":"p"}]}]}}]}""";
+        var settings = SettingsOf(LegacyOutboundMigrator.Migrate(socks));
+        await settings["address"]!.GetValue<string>().Should().BeEqualTo("127.0.0.1");
+        await settings["port"]!.GetValue<int>().Should().BeEqualTo(1080);
+        await settings["user"]!.GetValue<string>().Should().BeEqualTo("u");
+        await settings["pass"]!.GetValue<string>().Should().BeEqualTo("p");
+        await settings.ContainsKey("servers").Should().BeFalse();
+        await settings.ContainsKey("users").Should().BeFalse();
+
+        const string http = """{"outbounds":[{"protocol":"http","settings":{"servers":[{"address":"h.test","port":8080}]}}]}""";
+        var httpSettings = SettingsOf(LegacyOutboundMigrator.Migrate(http));
+        await httpSettings["address"]!.GetValue<string>().Should().BeEqualTo("h.test");
+        await httpSettings.ContainsKey("servers").Should().BeFalse();
     }
 
     [Test]
