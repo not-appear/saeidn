@@ -477,6 +477,40 @@ public partial class ProfilesViewModel : MyReactiveObject
         }
     }
 
+    // SaeidN S25: categories for the group selector's context menu.
+    public async Task<List<SubCategoryItem>> GetSubCategoriesAsync()
+        => await ConfigDbQuery.SubCategories();
+
+    // SaeidN S25: assign a subscription to a category (null = none)
+    // from the group selector / pinned chip context menu, then refresh
+    // the grouped dropdown in place (selection is preserved by
+    // RefreshSubscriptions).
+    public async Task AssignSubCategoryAsync(SubItem? sub, string? categoryId)
+    {
+        if (sub == null || sub.Id.IsNullOrEmpty())
+        {
+            return;
+        }
+        if (await ConfigDbHandler.SetSubCategory(sub.Id, categoryId) != 0)
+        {
+            NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return;
+        }
+        await RefreshSubscriptions();
+        NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
+    }
+
+    public async Task<string?> CreateAndAssignSubCategoryAsync(SubItem? sub, string? name)
+    {
+        var result = await ConfigDbHandler.GetOrCreateSubCategory(name);
+        if (!result.Ok)
+        {
+            return result.Error;
+        }
+        await AssignSubCategoryAsync(sub, result.Category!.Id);
+        return null;
+    }
+
     private async Task TogglePinSubAsync(SubItem? sub)
     {
         if (sub == null || sub.Id.IsNullOrEmpty())

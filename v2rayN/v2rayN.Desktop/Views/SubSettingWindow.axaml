@@ -26,6 +26,7 @@
                 <MenuItem x:Name="menuSubDelete" Header="{x:Static resx:ResUI.menuSubDelete}" />
                 <MenuItem x:Name="menuSubEdit" Header="{x:Static resx:ResUI.menuSubEdit}" />
                 <MenuItem x:Name="menuSubShare" Header="{x:Static resx:ResUI.menuSubShare}" />
+                <MenuItem x:Name="menuCategories" Header="Categories" />
                 <MenuItem x:Name="menuClose" Header="{x:Static resx:ResUI.menuClose}" />
             </Menu>
 
@@ -64,6 +65,11 @@
                         Width="*"
                         Binding="{Binding Remarks}"
                         Header="{x:Static resx:ResUI.LvRemarks}"
+                        IsReadOnly="True" />
+                    <DataGridTextColumn
+                        Width="170"
+                        Binding="{Binding CategoryName}"
+                        Header="Category"
                         IsReadOnly="True" />
                     <DataGridTextColumn
                         Width="*"

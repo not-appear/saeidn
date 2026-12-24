@@ -70,6 +70,54 @@ public class SubItem : INotifyPropertyChanged
     // SaeidN: pinned groups stay visible as chips beside the group selector.
     public bool Pinned { get; set; }
 
+    // SaeidN S25: user category this subscription belongs to
+    // (SubCategoryItem.Id); null/empty = uncategorized. Owned by the
+    // category assignment paths only — AddSubItem deliberately does not
+    // copy it on edit/save round-trips (like Pinned), so a stale item
+    // from the subscription updater or WebAPI cannot wipe it, and a
+    // subscription update never touches it.
+    public string? CategoryId { get; set; }
+
+    // SaeidN S25: display name/sort of CategoryId, filled by
+    // ConfigDbQuery (SubCategoryLogic.FillDisplay); never stored.
+    // CategoryName is the grouping key of the subscription lists:
+    // a category name, "Uncategorized", or "" for the synthetic "All".
+    private string _categoryName = SubCategoryLogic.UncategorizedName;
+
+    [Ignore]
+    [JsonIgnore]
+    public string CategoryName
+    {
+        get => _categoryName;
+        set
+        {
+            if (_categoryName == value)
+            {
+                return;
+            }
+            _categoryName = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CategoryName)));
+        }
+    }
+
+    private int _categorySort = SubCategoryLogic.UncategorizedSort;
+
+    [Ignore]
+    [JsonIgnore]
+    public int CategorySort
+    {
+        get => _categorySort;
+        set
+        {
+            if (_categorySort == value)
+            {
+                return;
+            }
+            _categorySort = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CategorySort)));
+        }
+    }
+
     // SaeidN S9: mirror/fallback URLs for this subscription (comma or
     // newline separated), tried when the primary URL fails or returns
     // garbage. Unlike MoreUrl (extra profiles appended), a mirror is an

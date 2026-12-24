@@ -6,6 +6,8 @@ internal static class TestDatabase
     {
         var database = SQLiteHelper.Instance;
         database.CreateTable<SubItem>();
+        database.CreateTable<SubCategoryItem>();
+        database.CreateTable<SubCategoryMetaItem>();
         database.CreateTable<ProfileItem>();
         database.CreateTable<ProfileExItem>();
         return database;
