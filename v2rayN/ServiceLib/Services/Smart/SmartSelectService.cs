@@ -83,6 +83,9 @@ public sealed class SmartSelectService
         try
         {
             var profiles = await ConfigDbQuery.ProfileItems(Config.SubIndexId) ?? [];
+            // SaeidN S28: Decoy222 configs cannot start on Windows;
+            // smart select / auto-fallback never pick or test them.
+            profiles = profiles.Where(t => !Decoy222Logic.IsUnsupportedHere(t)).ToList();
             if (profiles.Count == 0)
             {
                 Report(ResUI.MsgSmartNoProfiles);

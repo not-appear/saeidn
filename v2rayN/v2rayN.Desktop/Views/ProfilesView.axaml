@@ -35,6 +35,17 @@
             <Setter Property="Background" Value="#16A34A" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+        <!--  SaeidN S28: Favorites star  -->
+        <Style Selector="TextBlock.star">
+            <Setter Property="Text" Value="☆" />
+            <Setter Property="Opacity" Value="0.45" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector="TextBlock.star.favorite">
+            <Setter Property="Text" Value="★" />
+            <Setter Property="Foreground" Value="#F59E0B" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
     </UserControl.Styles>
     <Grid>
         <DockPanel>
@@ -214,6 +225,7 @@
                 </StackPanel>
             </Grid>
 
+            <Grid>
             <DataGrid
                 x:Name="lstProfiles"
                 AutoGenerateColumns="False"
@@ -240,6 +252,8 @@
                             x:Name="menuSetDefaultServer"
                             Header="{x:Static resx:ResUI.menuSetDefaultServer}"
                             InputGesture="Enter" />
+                        <!--  SaeidN S28: header flips Add/Remove on menu opening  -->
+                        <MenuItem x:Name="menuToggleFavorite" Header="★ Add to Favorites" />
                         <MenuItem
                             x:Name="menuEditServer"
                             Header="{x:Static resx:ResUI.menuEditServer}"
@@ -330,6 +344,30 @@
                 </DataGrid.ContextMenu>
 
                 <DataGrid.Columns>
+                    <!--  SaeidN S28: star toggle; config stays in its own subscription  -->
+                    <DataGridTemplateColumn
+                        Width="36"
+                        CanUserResize="False"
+                        CanUserSort="False"
+                        Header="★"
+                        IsReadOnly="True"
+                        Tag="Favorite">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button
+                                    Padding="0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="FavoriteStar_Click"
+                                    ToolTip.Tip="Add to Favorites / Remove from Favorites">
+                                    <TextBlock Classes="star" Classes.favorite="{Binding IsFavorite}" />
+                                </Button>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
                     <DataGridTemplateColumn
                         Width="80"
                         Header="{x:Static resx:ResUI.LvServiceType}"
@@ -372,6 +410,20 @@
                                             FontWeight="Bold"
                                             Foreground="White"
                                             Text="{x:Static resx:ResUI.TipActiveServer}" />
+                                    </Border>
+                                    <!--  SaeidN S28: Decoy222 badge (cannot connect on Windows)  -->
+                                    <Border
+                                        Margin="{StaticResource MarginLr4}"
+                                        Padding="6,2"
+                                        VerticalAlignment="Center"
+                                        Background="#D97706"
+                                        CornerRadius="4"
+                                        IsVisible="{Binding IsDecoy222}"
+                                        ToolTip.Tip="{Binding DecoyToolTip}">
+                                        <TextBlock
+                                            FontWeight="Bold"
+                                            Foreground="White"
+                                            Text="Decoy222 ⚠" />
                                     </Border>
                                     <TextBlock
                                         HorizontalAlignment="Center"
@@ -484,6 +536,18 @@
                         Tag="TotalDown" />
                 </DataGrid.Columns>
             </DataGrid>
+            <!--  SaeidN S28: Favorites empty state  -->
+            <TextBlock
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                FontSize="14"
+                IsHitTestVisible="False"
+                IsVisible="{Binding ShowFavoritesEmpty}"
+                Opacity="0.6"
+                Text="No favorites yet — click ☆ beside a config in any group to add it here."
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+            </Grid>
         </DockPanel>
     </Grid>
 </UserControl>

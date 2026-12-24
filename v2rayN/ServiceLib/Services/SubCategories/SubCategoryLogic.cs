@@ -96,7 +96,9 @@ public static class SubCategoryLogic
             .ToDictionary(g => g.Key, g => g.First());
         foreach (var sub in subs)
         {
-            if (sub.Id.IsNullOrEmpty())
+            // SaeidN S28: the synthetic Favorites group sits headerless
+            // beside "All" at the top, never in a category section.
+            if (sub.Id.IsNullOrEmpty() || FavoritesLogic.IsFavoritesGroup(sub.Id))
             {
                 sub.CategoryName = string.Empty;
                 sub.CategorySort = AllGroupSort;

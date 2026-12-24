@@ -79,8 +79,23 @@ public class ConfigDbQuery
             "select Subid, count(*) as Count from ProfileItem group by Subid");
     }
 
-    // SaeidN: fill SubItem.ServerCount in place; the first item is the
-    // synthetic "all groups" entry and gets the total. Decoration only.
+    // SaeidN S28: starred configs, for the virtual Favorites group count.
+    public static async Task<int> FavoritesCount()
+    {
+        try
+        {
+            return await SQLiteHelper.Instance.TableAsync<ProfileItem>()
+                .CountAsync(t => t.IsFavorite);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    // SaeidN: fill SubItem.ServerCount in place; the synthetic "all
+    // groups" entry (empty id) gets the total and the synthetic
+    // Favorites entry (S28) the starred count. Decoration only.
     public static async Task FillServerCounts(List<SubItem> subItems)
     {
         try
@@ -91,9 +106,16 @@ public class ConfigDbQuery
             {
                 item.ServerCount = item.Id.IsNotEmpty() && bySub.TryGetValue(item.Id, out var count) ? count : 0;
             }
-            if (subItems.Count > 0)
+            foreach (var item in subItems)
             {
-                subItems[0].ServerCount = counts.Sum(t => t.Count);
+                if (item.Id.IsNullOrEmpty())
+                {
+                    item.ServerCount = counts.Sum(t => t.Count);
+                }
+                else if (FavoritesLogic.IsFavoritesGroup(item.Id))
+                {
+                    item.ServerCount = await FavoritesCount();
+                }
             }
         }
         catch
@@ -118,10 +140,16 @@ public class ConfigDbQuery
         {
             return await SQLiteHelper.Instance.TableAsync<ProfileItem>().ToListAsync();
         }
-        else
+        // SaeidN S28: the virtual Favorites group — starred configs from
+        // every subscription. Centralizing it here makes smart select,
+        // policy-group children, dedup/sort/remove-invalid and Keep Best
+        // operate on the favorites when that group is selected, exactly
+        // as the empty-id "All" group operates on everything.
+        if (FavoritesLogic.IsFavoritesGroup(subid))
         {
-            return await SQLiteHelper.Instance.TableAsync<ProfileItem>().Where(t => t.Subid == subid).ToListAsync();
+            return await SQLiteHelper.Instance.TableAsync<ProfileItem>().Where(t => t.IsFavorite).ToListAsync();
         }
+        return await SQLiteHelper.Instance.TableAsync<ProfileItem>().Where(t => t.Subid == subid).ToListAsync();
     }
 
     public static async Task<List<string>?> ProfileItemIndexes(string subid)
@@ -139,12 +167,19 @@ public class ConfigDbQuery
                            ,a.Network
                            ,a.StreamSecurity
                            ,a.Subid
+                           ,a.IsFavorite
+                           ,a.DialMode
                            ,b.remarks as subRemarks
                         from ProfileItem a
                         left join SubItem b on a.subid = b.id
                         where 1=1 ";
         var args = new List<object>();
-        if (subid.IsNotEmpty())
+        // SaeidN S28: Favorites is a view over IsFavorite, not a Subid.
+        if (FavoritesLogic.IsFavoritesGroup(subid))
+        {
+            sql += " and a.IsFavorite = 1 ";
+        }
+        else if (subid.IsNotEmpty())
         {
             sql += " and a.subid = ?";
             args.Add(subid);
