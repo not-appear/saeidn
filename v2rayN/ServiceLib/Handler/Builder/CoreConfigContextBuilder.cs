@@ -309,6 +309,14 @@ public partial class CoreConfigContextBuilder
         var memberTypes = members.Values
             .Select(m => (m.ConfigType, (string?)m.GetNetwork()))
             .ToList();
+        // SaeidN S31: a group holding a translatable Decoy222 member
+        // belongs on sing-box (tls.spoof), unless a member needs Xray.
+        if (members.Values.Any(Decoy222Logic.IsSpoofableHere)
+            && members.Values.All(m => CoreRouting.CanRun(ECoreType.sing_box, m.ConfigType, m.GetNetwork())))
+        {
+            return new CoreRouting.CoreChoice(ECoreType.sing_box,
+                "auto: a group member uses Decoy222 SNI spoofing (sing-box tls.spoof)");
+        }
         return CoreRouting.ResolveGroup(null, node.ConfigType, memberTypes);
     }
 
