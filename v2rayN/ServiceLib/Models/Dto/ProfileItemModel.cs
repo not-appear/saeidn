@@ -22,14 +22,20 @@ public partial class ProfileItemModel : ReactiveObject
     public string SubRemarks { get; set; }
     public string DialMode { get; set; }
 
-    // SaeidN S28: Decoy222 (SNI spoofing) — badge in the list, cannot
-    // connect on Windows (Decoy222Logic). Filled from DialMode and, for
-    // Custom configs, from the config file content.
+    // SaeidN S28/S31: Decoy222 (SNI spoofing) badge in the list.
+    // IsDecoy222 = cannot connect on Windows (Custom/raw, guard);
+    // IsSpoofable = standard config that connects via sing-box tls.spoof.
     public bool IsDecoy222 { get; set; }
+    public bool IsSpoofable { get; set; }
 
-    public string ConfigTypeDisplay => IsDecoy222 ? $"{ConfigType} ⚠" : ConfigType.ToString();
+    public string ConfigTypeDisplay => IsSpoofable ? $"{ConfigType} · SNI"
+        : IsDecoy222 ? $"{ConfigType} ⚠" : ConfigType.ToString();
 
-    public string? DecoyToolTip => IsDecoy222 ? Decoy222Logic.BadgeToolTip : null;
+    public string? DecoyToolTip => IsSpoofable ? Decoy222Logic.SpoofBadgeToolTip
+        : IsDecoy222 ? Decoy222Logic.BadgeToolTip : null;
+
+    public string DecoyBadgeText => IsSpoofable
+        ? Decoy222Logic.SpoofBadgeText : Decoy222Logic.BadgeText;
     public int Sort { get; set; }
 
     [Reactive]
