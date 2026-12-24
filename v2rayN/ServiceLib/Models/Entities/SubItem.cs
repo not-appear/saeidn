@@ -100,6 +100,29 @@ public class SubItem : INotifyPropertyChanged
         }
     }
 
+    // SaeidN S26: the category's show/hide state, filled with
+    // CategoryName/CategorySort; never stored on the sub itself. The
+    // top group selector hides subs whose category is hidden (the
+    // currently selected group stays visible so the closed box and
+    // the active-config indicator never lose it).
+    private bool _categoryHidden;
+
+    [Ignore]
+    [JsonIgnore]
+    public bool CategoryHidden
+    {
+        get => _categoryHidden;
+        set
+        {
+            if (_categoryHidden == value)
+            {
+                return;
+            }
+            _categoryHidden = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CategoryHidden)));
+        }
+    }
+
     private int _categorySort = SubCategoryLogic.UncategorizedSort;
 
     [Ignore]

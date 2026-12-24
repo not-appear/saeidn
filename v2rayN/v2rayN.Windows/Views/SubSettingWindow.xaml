@@ -133,6 +133,24 @@
                             Height="{StaticResource MenuItemHeight}"
                             Header="{x:Static resx:ResUI.menuSubShare}" />
                         <Separator />
+                        <!--  SaeidN S26: reorder within the subscription's own category  -->
+                        <MenuItem
+                            x:Name="menuMoveTop"
+                            Height="{StaticResource MenuItemHeight}"
+                            Header="Move to top of category" />
+                        <MenuItem
+                            x:Name="menuMoveUp"
+                            Height="{StaticResource MenuItemHeight}"
+                            Header="Move up in category" />
+                        <MenuItem
+                            x:Name="menuMoveDown"
+                            Height="{StaticResource MenuItemHeight}"
+                            Header="Move down in category" />
+                        <MenuItem
+                            x:Name="menuMoveBottom"
+                            Height="{StaticResource MenuItemHeight}"
+                            Header="Move to bottom of category" />
+                        <Separator />
                         <!--  SaeidN S25: assign selected subscription(s) to a category  -->
                         <MenuItem x:Name="menuSetCategory" Header="Set category" />
                         <MenuItem x:Name="menuManageCategories" Header="Manage categories…" />

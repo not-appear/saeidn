@@ -1,6 +1,6 @@
 namespace v2rayN.Views;
 
-// SaeidN S25: subscription category manager (create/rename/delete).
+// SaeidN S25: subscription category manager (create/rename/delete/reorder).
 public partial class SubCategoriesWindow
 {
     public SubCategoriesWindow()
@@ -24,6 +24,10 @@ public partial class SubCategoriesWindow
             this.BindCommand(ViewModel, vm => vm.AddCmd, v => v.btnAdd).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.RenameCmd, v => v.btnRename).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.DeleteCmd, v => v.btnDelete).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveTopCmd, v => v.btnMoveTop).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveUpCmd, v => v.btnMoveUp).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveDownCmd, v => v.btnMoveDown).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveBottomCmd, v => v.btnMoveBottom).DisposeWith(disposables);
 
             ViewModel.ShowYesNoInteraction.RegisterHandler(interaction =>
             {
@@ -32,5 +36,15 @@ public partial class SubCategoriesWindow
             }).DisposeWith(disposables);
         });
         WindowsUtils.SetDarkBorder(this, ConfigTextHandler.Config.UiItem.CurrentTheme);
+    }
+
+    // SaeidN S26: Show toggle beside the category name.
+    private async void ChkShow_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.CheckBox { DataContext: SubCategoriesViewModel.CategoryRow row } checkBox
+            && ViewModel != null)
+        {
+            await ViewModel.SetShownAsync(row, checkBox.IsChecked == true);
+        }
     }
 }

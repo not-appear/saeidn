@@ -5,7 +5,11 @@ namespace ServiceLib.Models.Entities;
 // whole guiConfigs folder) carries them, and a script can pre-categorize
 // a backup by writing these tables directly:
 //
-//   SubCategoryItem(Id TEXT PK, Name TEXT, Sort INTEGER)
+//   SubCategoryItem(Id TEXT PK, Name TEXT, Sort INTEGER, Hidden INTEGER)
+//       Hidden=1 (S26): the category's subscriptions are not shown in
+//       the main window's top group selector (pinned chips included);
+//       they stay fully visible/manageable in subscription settings,
+//       and an active config in a hidden category keeps working.
 //   SubItem.CategoryId TEXT  -> SubCategoryItem.Id, NULL/'' = uncategorized
 //   SubCategoryMetaItem(Id TEXT PK, Value TEXT)
 //       row ('seeded','1') = the preset categories were seeded once;
@@ -24,6 +28,11 @@ public class SubCategoryItem
     public string Name { get; set; }
 
     public int Sort { get; set; }
+
+    // SaeidN S26: show/hide toggle beside the category name. Stored in
+    // guiNDB.db, so backup/restore carries it; CreateTable adds the
+    // column (default shown) to a pre-S26 database.
+    public bool Hidden { get; set; }
 }
 
 // SaeidN S25: tiny key/value table for category state that must travel

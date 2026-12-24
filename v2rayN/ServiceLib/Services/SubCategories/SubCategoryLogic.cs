@@ -94,19 +94,32 @@ public static class SubCategoryLogic
             {
                 sub.CategoryName = string.Empty;
                 sub.CategorySort = AllGroupSort;
+                sub.CategoryHidden = false;
             }
             else if (sub.CategoryId.IsNotEmpty() && byId.TryGetValue(sub.CategoryId!, out var category))
             {
                 sub.CategoryName = category.Name;
                 sub.CategorySort = category.Sort;
+                sub.CategoryHidden = category.Hidden;
             }
             else
             {
                 sub.CategoryName = UncategorizedName;
                 sub.CategorySort = UncategorizedSort;
+                sub.CategoryHidden = false;
             }
         }
     }
+
+    /// <summary>
+    /// SaeidN S26: may this sub appear in the main window's top group
+    /// selector? Subs of a hidden category may not — except the
+    /// currently selected group, which must stay in the dropdown view
+    /// or WPF clears the (two-way bound) selection and the closed box
+    /// loses the active group. Settings lists never use this filter.
+    /// </summary>
+    public static bool IsVisibleInTopSelector(SubItem sub, string? selectedSubId)
+        => !sub.CategoryHidden || sub.Id == selectedSubId;
 
     /// <summary>
     /// Search across categories: a sub matches on its name, its URL or
@@ -169,6 +182,94 @@ public static class SubCategoryLogic
             sections.Add(new Section(UncategorizedName, UncategorizedSort, true, uncategorized));
         }
         return sections;
+    }
+
+    // SaeidN S26: reordering. Both moves renumber Sort as 10, 20, 30, ...
+    // in the new order (so duplicate/legacy Sort values can never make a
+    // move a silent no-op) and return null when the move changes nothing
+    // (already at the edge, or the id is unknown). The caller persists
+    // the Sort values; nothing else about the rows is touched.
+
+    private static int TargetIndex(int index, int count, EMove move) => move switch
+    {
+        EMove.Top => 0,
+        EMove.Up => index - 1,
+        EMove.Down => index + 1,
+        EMove.Bottom => count - 1,
+        _ => index,
+    };
+
+    /// <summary>
+    /// Categories with <paramref name="id"/> moved, in display order and
+    /// renumbered. Uncategorized is not a stored category, so it can
+    /// never be moved: it always stays last (UncategorizedSort).
+    /// </summary>
+    public static List<SubCategoryItem>? MovedCategories(
+        IReadOnlyList<SubCategoryItem> categories, string id, EMove move)
+    {
+        var ordered = Ordered(categories);
+        var index = ordered.FindIndex(t => t.Id == id);
+        if (index < 0)
+        {
+            return null;
+        }
+        var target = TargetIndex(index, ordered.Count, move);
+        if (target == index || target < 0 || target >= ordered.Count)
+        {
+            return null;
+        }
+        var item = ordered[index];
+        ordered.RemoveAt(index);
+        ordered.Insert(target, item);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].Sort = (i + 1) * 10;
+        }
+        return ordered;
+    }
+
+    /// <summary>
+    /// Subscriptions (<paramref name="subs"/> in current Sort order) with
+    /// <paramref name="subId"/> moved within its own category only: Up /
+    /// Down swap with the previous / next subscription of the same
+    /// category, Top / Bottom go to that category's first / last place.
+    /// Other categories keep their relative order. Subs with no category
+    /// (or a stale unknown CategoryId) form the uncategorized bucket.
+    /// The returned flat list is renumbered; the grouped lists sort by
+    /// category, then Sort, so they show exactly this order per section.
+    /// </summary>
+    public static List<SubItem>? MovedSubsWithinCategory(
+        IReadOnlyList<SubItem> subs,
+        IReadOnlyList<SubCategoryItem> categories,
+        string subId,
+        EMove move)
+    {
+        var knownIds = categories.Select(t => t.Id).ToHashSet();
+        string Bucket(SubItem sub) =>
+            sub.CategoryId.IsNotEmpty() && knownIds.Contains(sub.CategoryId!) ? sub.CategoryId! : string.Empty;
+
+        var flat = subs.Where(t => t.Id.IsNotEmpty()).ToList();
+        var item = flat.FirstOrDefault(t => t.Id == subId);
+        if (item == null)
+        {
+            return null;
+        }
+        var bucket = flat.Where(t => Bucket(t) == Bucket(item)).ToList();
+        var index = bucket.IndexOf(item);
+        var target = TargetIndex(index, bucket.Count, move);
+        if (target == index || target < 0 || target >= bucket.Count)
+        {
+            return null;
+        }
+        var neighbour = bucket[target];
+        flat.Remove(item);
+        var insertAt = flat.IndexOf(neighbour) + (target > index ? 1 : 0);
+        flat.Insert(insertAt, item);
+        for (var i = 0; i < flat.Count; i++)
+        {
+            flat[i].Sort = (i + 1) * 10;
+        }
+        return flat;
     }
 }
 

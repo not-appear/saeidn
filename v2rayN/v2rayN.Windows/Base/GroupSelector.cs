@@ -42,15 +42,22 @@ public sealed class GroupSelector : IDisposable
     private readonly ComboBox _combo;
     private readonly CollectionViewSource _view;
     private Func<SubItem?> _getSelected;
+    // SaeidN S26: main-window top selector only — subs of a hidden
+    // category are filtered out (selected group excepted, see
+    // SubCategoryLogic.IsVisibleInTopSelector). The profile-select
+    // picker keeps showing everything.
+    private readonly bool _hideHiddenCategories;
     private string _filter = string.Empty;
     private bool _inHandler;
     private long _userEditTick;
     private bool _disposed;
 
-    private GroupSelector(ComboBox combo, IEnumerable items, Func<SubItem?> getSelected)
+    private GroupSelector(ComboBox combo, IEnumerable items, Func<SubItem?> getSelected,
+        bool hideHiddenCategories = false)
     {
         _combo = combo;
         _getSelected = getSelected;
+        _hideHiddenCategories = hideHiddenCategories;
         _view = new CollectionViewSource { Source = items };
         // SaeidN S25: group the dropdown by subscription category.
         // Sorting is view-only (the underlying collection keeps its
@@ -74,7 +81,8 @@ public sealed class GroupSelector : IDisposable
         _combo.SelectionChanged += OnSelectionChanged;
     }
 
-    public static GroupSelector Attach(ComboBox combo, IEnumerable items, Func<SubItem?> getSelected)
+    public static GroupSelector Attach(ComboBox combo, IEnumerable items, Func<SubItem?> getSelected,
+        bool hideHiddenCategories = false)
     {
         if (Attached.TryGetValue(combo, out var existing) && !existing._disposed)
         {
@@ -87,7 +95,7 @@ public sealed class GroupSelector : IDisposable
             }
             return existing;
         }
-        var selector = new GroupSelector(combo, items, getSelected);
+        var selector = new GroupSelector(combo, items, getSelected, hideHiddenCategories);
         Attached.AddOrUpdate(combo, selector);
         return selector;
     }
@@ -117,8 +125,12 @@ public sealed class GroupSelector : IDisposable
     {
         // SaeidN S25: search across categories — name or category name
         // (typing a category shows its whole section).
-        e.Accepted = _filter.IsNullOrEmpty()
-            || (e.Item is SubItem item && SubCategoryLogic.MatchesFilter(item, _filter));
+        // SaeidN S26: hidden categories stay out of the top selector
+        // even when searched; the selected group is always accepted.
+        e.Accepted = e.Item is SubItem item
+                     && (!_hideHiddenCategories
+                         || SubCategoryLogic.IsVisibleInTopSelector(item, _getSelected()?.Id))
+                     && (_filter.IsNullOrEmpty() || SubCategoryLogic.MatchesFilter(item, _filter));
     }
 
     private void OnPreviewTextInput(object sender, TextCompositionEventArgs e)
