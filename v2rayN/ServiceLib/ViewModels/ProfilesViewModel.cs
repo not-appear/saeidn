@@ -39,6 +39,14 @@ public partial class ProfilesViewModel : MyReactiveObject
     // deterministically; the selection-change subscription must not also
     // fire a coalesced refresh that swaps the list after the scroll.
     private bool _suppressSubChange;
+    // SaeidN S29: star button beside the filter box toggles into
+    // Favorites and back to the group that was selected before entering
+    // it (however Favorites was entered: button or dropdown). The
+    // synthetic "All" group has a null/empty id, hence the has-flags.
+    private string? _previousSubId;
+    private bool _hasPreviousSub;
+    private string? _lastSelectedSubId;
+    private bool _hasLastSelectedSub;
 
     // SaeidN: IndexId -> row, rebuilt on each refresh, so speed-test and
     // statistics updates over 10k+ rows are O(1) instead of a linear scan.
@@ -88,6 +96,25 @@ public partial class ProfilesViewModel : MyReactiveObject
     // with nothing starred (and no search filter hiding rows).
     [Reactive]
     public partial bool ShowFavoritesEmpty { get; set; }
+
+    // SaeidN S29: star button beside the filter box. Filled star +
+    // highlighted button while Favorites is the selected group, hollow
+    // star otherwise; the count is the Favorites group count (kept
+    // current by RefreshServerCountsAsync / RefreshSubscriptions).
+    // Bound from code-behind like SelectedSubCountText: the WPF view's
+    // DataContext is never set, so XAML bindings render nothing.
+    public bool IsFavoritesSelected => FavoritesLogic.IsFavoritesGroup(SelectedSub?.Id);
+
+    public string FavoritesButtonText
+    {
+        get
+        {
+            var count = SubItems
+                .FirstOrDefault(t => FavoritesLogic.IsFavoritesGroup(t.Id))
+                ?.ServerCount ?? 0;
+            return $"{(IsFavoritesSelected ? "★" : "☆")} {count}";
+        }
+    }
 
     // SaeidN S20: config count beside the closed subscription box.
     // Bound from code-behind (OneWayBind): the views' DataContext is
@@ -182,6 +209,9 @@ public partial class ProfilesViewModel : MyReactiveObject
     public ReactiveCommand<SubItem, RxVoid> SelectSubCmd { get; }
     // SaeidN S28: star/unstar the selected config(s).
     public ReactiveCommand<RxVoid, RxVoid> ToggleFavoriteCmd { get; }
+    // SaeidN S29: star button beside the filter box: into Favorites,
+    // or back to the previous group.
+    public ReactiveCommand<RxVoid, RxVoid> ToggleFavoritesGroupCmd { get; }
     public ReactiveCommand<SubItem, RxVoid> TogglePinSubCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> TogglePinSelectedSubCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> StopSpeedtestCmd { get; }
@@ -202,12 +232,31 @@ public partial class ProfilesViewModel : MyReactiveObject
 
         this.WhenAnyValue(x => x.SelectedSub)
             .DistinctUntilChanged()
-            .Subscribe(_ =>
+            .Subscribe(selected =>
             {
+                // SaeidN S29: entering Favorites (button or dropdown)
+                // remembers the group left behind, so the star button
+                // can return to it. RefreshSubscriptions replacing the
+                // selected item with a fresh object of the same id does
+                // not overwrite it (Favorites -> Favorites is no entry).
+                if (_hasLastSelectedSub
+                    && FavoritesLogic.IsFavoritesGroup(selected?.Id)
+                    && !FavoritesLogic.IsFavoritesGroup(_lastSelectedSubId))
+                {
+                    _previousSubId = _lastSelectedSubId;
+                    _hasPreviousSub = true;
+                }
+                if (selected != null)
+                {
+                    _lastSelectedSubId = selected.Id;
+                    _hasLastSelectedSub = true;
+                }
                 this.RaisePropertyChanged(nameof(SelectedSubGroup));
                 this.RaisePropertyChanged(nameof(CanPinSelectedSub));
                 this.RaisePropertyChanged(nameof(CanEditSelectedSub));
                 this.RaisePropertyChanged(nameof(SelectedSubCountText));
+                this.RaisePropertyChanged(nameof(IsFavoritesSelected));
+                this.RaisePropertyChanged(nameof(FavoritesButtonText));
                 RefreshPinnedActive();
             });
         this.WhenAnyValue(x => x.SelectedSub)
@@ -370,6 +419,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await ToggleFavoriteSelectedAsync();
         }, canEditRemove);
+        ToggleFavoritesGroupCmd = ReactiveCommand.Create(() => ToggleFavoritesGroup());
         StopSpeedtestCmd = ReactiveCommand.Create(() => ServerSpeedtestStop(),
             this.WhenAnyValue(x => x.IsSpeedTesting));
 
@@ -556,6 +606,34 @@ public partial class ProfilesViewModel : MyReactiveObject
         PinnedSubItems.ReplaceRange(PinnedSubs(SubItems));
         RefreshPinnedActive();
         this.RaisePropertyChanged(nameof(SelectedSub));
+    }
+
+    // SaeidN S29: star button beside the filter box. One click goes to
+    // the ★ Favorites group (also still in the dropdown), the next
+    // click returns to the group selected before Favorites; when that
+    // group is gone (deleted sub) or none is remembered (app started
+    // in Favorites), it falls back to "All". Selection goes through
+    // SelectedSub, the same path as the dropdown/pinned chips, so
+    // connect/delay-test/active-config behaviour is unchanged.
+    public void ToggleFavoritesGroup()
+    {
+        var targetId = FavoritesLogic.ResolveToggleTargetId(
+            SelectedSub?.Id, _previousSubId, _hasPreviousSub, SubItems.Select(t => t.Id));
+        var target = targetId.IsNotEmpty()
+            ? SubItems.FirstOrDefault(t => t.Id == targetId)
+            : SubItems.FirstOrDefault(t => t.Id.IsNullOrEmpty());
+        if (target == null && FavoritesLogic.IsFavoritesGroup(targetId))
+        {
+            // Subscriptions not loaded yet: still land in Favorites;
+            // RefreshSubscriptions keeps it selected once it runs.
+            target = FavoritesLogic.CreateGroupItem();
+            SubItems.Insert(Math.Min(1, SubItems.Count), target);
+        }
+        target ??= SubItems.FirstOrDefault();
+        if (target != null && target.Id != SelectedSub?.Id)
+        {
+            SelectedSub = target;
+        }
     }
 
     // SaeidN S28: star button on a row. The config stays in its own
@@ -825,6 +903,8 @@ public partial class ProfilesViewModel : MyReactiveObject
             .ConfigureAwait(false);
         // S20: the selected sub's count beside the box follows the refresh.
         this.RaisePropertyChanged(nameof(SelectedSubCountText));
+        // S29: the star button's Favorites count follows it too.
+        this.RaisePropertyChanged(nameof(FavoritesButtonText));
     }
 
     public async Task RefreshSubscriptions()
@@ -848,6 +928,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         // only fall back to the saved group, then "All", when it is gone.
         SelectedSub = ResolveSelectedSub(subItems, SelectedSub?.Id, _config.SubIndexId);
         this.RaisePropertyChanged(nameof(SelectedSubCountText));
+        this.RaisePropertyChanged(nameof(FavoritesButtonText));
     }
 
     public static SubItem? ResolveSelectedSub(List<SubItem> subItems, string? currentId, string? savedId)

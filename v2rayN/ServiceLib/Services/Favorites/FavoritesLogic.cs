@@ -34,6 +34,39 @@ public static class FavoritesLogic
     public static bool IsFavoritesGroup(string? subId) => subId == GroupId;
 
     /// <summary>
+    /// SaeidN S29: star button beside the search/filter box. The
+    /// Favorites group sits in the dropdown among ~190 subscriptions,
+    /// so the button toggles straight into it and back:
+    ///   - not in Favorites -> the Favorites group;
+    ///   - in Favorites -> the group that was selected before entering
+    ///     Favorites (<paramref name="previousId"/>; null/empty is the
+    ///     synthetic "All" group), when it still exists;
+    ///   - in Favorites with no remembered group, or the remembered
+    ///     subscription has been deleted since -> "All" (null).
+    /// </summary>
+    public static string? ResolveToggleTargetId(
+        string? currentId,
+        string? previousId,
+        bool hasPrevious,
+        IEnumerable<string?> existingIds)
+    {
+        if (!IsFavoritesGroup(currentId))
+        {
+            return GroupId;
+        }
+        if (hasPrevious
+            && existingIds.Any(id => NormalizeGroupId(id) == NormalizeGroupId(previousId)))
+        {
+            return previousId;
+        }
+        return null;
+    }
+
+    // "All" is stored with a null id in some paths and an empty id in
+    // others; both mean the same synthetic group.
+    private static string NormalizeGroupId(string? id) => id.IsNullOrEmpty() ? string.Empty : id;
+
+    /// <summary>
     /// The synthetic Favorites entry for the group dropdowns: headerless
     /// section (empty CategoryName, same as "All"), sorted right after
     /// "All" (CategorySort -1, Sort 1; "All" has Sort 0).
