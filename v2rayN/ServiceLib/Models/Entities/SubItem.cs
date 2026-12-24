@@ -123,6 +123,37 @@ public class SubItem : INotifyPropertyChanged
         }
     }
 
+    // SaeidN S26: the category section's collapsed state, filled with
+    // CategoryName/CategorySort; never stored on the sub itself. The
+    // group header Expander binds two-way to CategoryExpanded, and
+    // toggling it persists the state on the category.
+    private bool _categoryCollapsed;
+
+    [Ignore]
+    [JsonIgnore]
+    public bool CategoryCollapsed
+    {
+        get => _categoryCollapsed;
+        set
+        {
+            if (_categoryCollapsed == value)
+            {
+                return;
+            }
+            _categoryCollapsed = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CategoryCollapsed)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CategoryExpanded)));
+        }
+    }
+
+    [Ignore]
+    [JsonIgnore]
+    public bool CategoryExpanded
+    {
+        get => !_categoryCollapsed;
+        set => CategoryCollapsed = !value;
+    }
+
     private int _categorySort = SubCategoryLogic.UncategorizedSort;
 
     [Ignore]
