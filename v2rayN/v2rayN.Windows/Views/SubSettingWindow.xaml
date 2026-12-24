@@ -184,33 +184,44 @@
                         </GroupStyle.ContainerStyle>
                     </GroupStyle>
                 </DataGrid.GroupStyle>
+                <!--  SaeidN S27: MinWidth floors on every column. The grouped
+                      DataGrid's star-width solve can collapse all columns to
+                      MinColumnWidth (20px), blanking every row; floors keep
+                      text visible and fit the 1000px window without scroll.  -->
                 <DataGrid.Columns>
                     <DataGridTextColumn
                         Width="*"
+                        MinWidth="150"
                         Binding="{Binding Remarks}"
                         Header="{x:Static resx:ResUI.LvRemarks}" />
                     <DataGridTextColumn
-                        Width="170"
+                        Width="150"
+                        MinWidth="120"
                         Binding="{Binding CategoryName}"
                         Header="Category" />
                     <DataGridTextColumn
                         Width="*"
+                        MinWidth="150"
                         Binding="{Binding Url}"
                         Header="{x:Static resx:ResUI.LvUrl}" />
                     <DataGridCheckBoxColumn
-                        Width="100"
+                        Width="80"
+                        MinWidth="70"
                         Binding="{Binding Enabled}"
                         Header="{x:Static resx:ResUI.LvEnabled}" />
                     <DataGridTextColumn
-                        Width="150"
+                        Width="120"
+                        MinWidth="100"
                         Binding="{Binding AutoUpdateInterval}"
                         Header="{x:Static resx:ResUI.LvAutoUpdateInterval}" />
                     <DataGridTextColumn
-                        Width="150"
+                        Width="120"
+                        MinWidth="100"
                         Binding="{Binding UserAgent}"
                         Header="{x:Static resx:ResUI.LvUserAgent}" />
                     <DataGridTextColumn
-                        Width="80"
+                        Width="60"
+                        MinWidth="50"
                         Binding="{Binding Sort}"
                         Header="{x:Static resx:ResUI.LvSort}" />
                 </DataGrid.Columns>
