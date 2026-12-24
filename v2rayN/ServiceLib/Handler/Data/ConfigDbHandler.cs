@@ -2192,6 +2192,9 @@ public static class ConfigDbHandler
             item.MirrorUrl = subItem.MirrorUrl;
             // SaeidN S9: the last-good health fields are owned by the
             // subscription updater, never by an edit/save round-trip.
+            // SaeidN S25: CategoryId (and Pinned) likewise stay as stored;
+            // assignment goes through SetSubCategory only, so a stale
+            // item here cannot wipe a category.
         }
 
         if (item.Id.IsNullOrEmpty())
@@ -2262,6 +2265,166 @@ public static class ConfigDbHandler
         item.Pinned = pinned;
         return await SQLiteHelper.Instance.UpdateAsync(item) > 0 ? 0 : -1;
     }
+
+    #region Sub categories (SaeidN S25)
+
+    private static bool _subCategoriesSeedChecked;
+    private static readonly SemaphoreSlim _subCategorySeedLock = new(1, 1);
+
+    /// <summary>
+    /// Seed Saeid's preset categories exactly once: only while the
+    /// 'seeded' marker row is absent. Deleting a preset afterwards
+    /// never resurrects it, and a backup a script pre-categorized
+    /// (categories already present, marker absent) is left untouched —
+    /// the marker is simply written. Tables are created here too, so a
+    /// restored pre-S25 / converter-made guiNDB.db gains them.
+    /// </summary>
+    public static async Task EnsureSubCategoriesSeeded()
+    {
+        if (_subCategoriesSeedChecked)
+        {
+            return;
+        }
+        await _subCategorySeedLock.WaitAsync();
+        try
+        {
+            if (_subCategoriesSeedChecked)
+            {
+                return;
+            }
+            SQLiteHelper.Instance.CreateTable<SubCategoryItem>();
+            SQLiteHelper.Instance.CreateTable<SubCategoryMetaItem>();
+            var marker = await SQLiteHelper.Instance.TableAsync<SubCategoryMetaItem>()
+                .FirstOrDefaultAsync(t => t.Id == SubCategoryLogic.SeededMetaId);
+            if (marker == null)
+            {
+                var existing = await SQLiteHelper.Instance.TableAsync<SubCategoryItem>().CountAsync();
+                if (existing == 0)
+                {
+                    foreach (var preset in SubCategoryLogic.Presets)
+                    {
+                        await SQLiteHelper.Instance.ReplaceAsync(new SubCategoryItem
+                        {
+                            Id = preset.Id,
+                            Name = preset.Name,
+                            Sort = preset.Sort,
+                        });
+                    }
+                }
+                await SQLiteHelper.Instance.ReplaceAsync(new SubCategoryMetaItem
+                {
+                    Id = SubCategoryLogic.SeededMetaId,
+                    Value = "1",
+                });
+            }
+            _subCategoriesSeedChecked = true;
+        }
+        finally
+        {
+            _subCategorySeedLock.Release();
+        }
+    }
+
+    // Forget the seed check so seeding can run again against a changed
+    // database (unit tests; a restore restarts the app anyway).
+    public static void ResetSubCategorySeedCheck() => _subCategoriesSeedChecked = false;
+
+    public static async Task<CategoryOpResult> CreateSubCategory(string? name)
+    {
+        var categories = await ConfigDbQuery.SubCategories();
+        if (SubCategoryLogic.ValidateName(name, categories) is { } error)
+        {
+            return CategoryOpResult.Fail(error);
+        }
+        var item = new SubCategoryItem
+        {
+            Id = Utils.GetGuid(false),
+            Name = SubCategoryLogic.NormalizeName(name)!,
+            Sort = (categories.Count > 0 ? categories.Max(t => t.Sort) : 0) + 10,
+        };
+        await SQLiteHelper.Instance.InsertAsync(item);
+        return CategoryOpResult.Success(item);
+    }
+
+    /// <summary>The named category, created when it does not exist yet
+    /// (typing a new name in the sub editor / assign menu).</summary>
+    public static async Task<CategoryOpResult> GetOrCreateSubCategory(string? name)
+    {
+        var categories = await ConfigDbQuery.SubCategories();
+        var existing = SubCategoryLogic.FindByName(categories, name);
+        return existing != null
+            ? CategoryOpResult.Success(existing)
+            : await CreateSubCategory(name);
+    }
+
+    public static async Task<CategoryOpResult> RenameSubCategory(string id, string? name)
+    {
+        var categories = await ConfigDbQuery.SubCategories();
+        var item = categories.FirstOrDefault(t => t.Id == id);
+        if (item == null)
+        {
+            return CategoryOpResult.Fail("Category not found.");
+        }
+        if (SubCategoryLogic.ValidateName(name, categories, id) is { } error)
+        {
+            return CategoryOpResult.Fail(error);
+        }
+        item.Name = SubCategoryLogic.NormalizeName(name)!;
+        await SQLiteHelper.Instance.UpdateAsync(item);
+        return CategoryOpResult.Success(item);
+    }
+
+    /// <summary>
+    /// Delete a category. Its subscriptions become uncategorized;
+    /// subscriptions themselves are never deleted here.
+    /// </summary>
+    public static async Task<CategoryOpResult> DeleteSubCategory(string id)
+    {
+        await EnsureSubCategoriesSeeded();
+        var item = await SQLiteHelper.Instance.TableAsync<SubCategoryItem>()
+            .FirstOrDefaultAsync(t => t.Id == id);
+        if (item == null)
+        {
+            return CategoryOpResult.Fail("Category not found.");
+        }
+        await SQLiteHelper.Instance.ExecuteAsync(
+            "update SubItem set CategoryId = null where CategoryId = ?", id);
+        await SQLiteHelper.Instance.DeleteAsync(item);
+        return CategoryOpResult.Success(item);
+    }
+
+    /// <summary>Assign one subscription to a category (null/empty id
+    /// = uncategorized). Touches CategoryId only.</summary>
+    public static async Task<int> SetSubCategory(string subId, string? categoryId)
+        => await SetSubsCategory([subId], categoryId);
+
+    public static async Task<int> SetSubsCategory(IEnumerable<string> subIds, string? categoryId)
+    {
+        await EnsureSubCategoriesSeeded();
+        var ids = subIds.Where(t => t.IsNotEmpty()).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return -1;
+        }
+        if (categoryId.IsNotEmpty())
+        {
+            var exists = await SQLiteHelper.Instance.TableAsync<SubCategoryItem>()
+                .CountAsync(t => t.Id == categoryId);
+            if (exists == 0)
+            {
+                return -1;
+            }
+        }
+        foreach (var id in ids)
+        {
+            await SQLiteHelper.Instance.ExecuteAsync(
+                "update SubItem set CategoryId = ? where Id = ?",
+                categoryId.IsNotEmpty() ? categoryId : null, id);
+        }
+        return 0;
+    }
+
+    #endregion Sub categories
 
     /// <summary>
     /// Remove servers associated with a subscription ID

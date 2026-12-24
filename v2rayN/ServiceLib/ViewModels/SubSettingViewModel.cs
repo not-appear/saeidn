@@ -7,6 +7,13 @@ public partial class SubSettingViewModel : MyReactiveObject
 
     public BulkObservableCollection<SubItem> SubItems { get; } = [];
 
+    // SaeidN S25: user categories for the grouped list / assign menu.
+    public BulkObservableCollection<SubCategoryItem> Categories { get; } = [];
+
+    // SaeidN S25: search across categories (name, URL or category).
+    [Reactive]
+    public partial string SearchText { get; set; }
+
     [Reactive]
     public partial SubItem SelectedSource { get; set; }
 
@@ -20,6 +27,8 @@ public partial class SubSettingViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> MoveUpCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> MoveDownCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> MoveBottomCmd { get; }
+    // SaeidN S25: open the category manager (create/rename/delete).
+    public ReactiveCommand<RxVoid, RxVoid> CategoriesCmd { get; }
     public bool IsModified { get; set; }
 
     public SubSettingViewModel()
@@ -62,7 +71,18 @@ public partial class SubSettingViewModel : MyReactiveObject
         {
             await MoveSub(EMove.Bottom);
         }, canEditRemove);
+        CategoriesCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            var manager = new SubCategoriesViewModel();
+            await AppManager.Instance.WindowDialog.ShowDialogAsync(manager);
+            if (manager.IsModified)
+            {
+                IsModified = true;
+                await RefreshSubItems();
+            }
+        });
 
+        SearchText = string.Empty;
         _ = Init();
     }
 
@@ -75,7 +95,46 @@ public partial class SubSettingViewModel : MyReactiveObject
 
     public async Task RefreshSubItems()
     {
+        Categories.ReplaceRange(await ConfigDbQuery.SubCategories());
         SubItems.ReplaceRange(await ConfigDbQuery.SubItems());
+    }
+
+    // SaeidN S25: assign the selected subscription(s) to a category
+    // (null = no category), from the row context menu. Multi-select
+    // assigns in bulk, so categorizing 157 subs is a few clicks each
+    // category instead of one edit dialog per sub.
+    public async Task AssignSelectedCategoryAsync(string? categoryId)
+    {
+        var targets = (SelectedSources is { Count: > 0 } ? SelectedSources : [SelectedSource])
+            .Where(t => t?.Id.IsNotEmpty() == true)
+            .ToList();
+        if (targets.Count == 0)
+        {
+            return;
+        }
+        if (await ConfigDbHandler.SetSubsCategory(targets.Select(t => t.Id), categoryId) != 0)
+        {
+            NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return;
+        }
+        IsModified = true;
+        var selectedId = SelectedSource?.Id;
+        await RefreshSubItems();
+        SelectedSource = SubItems.FirstOrDefault(t => t.Id == selectedId) ?? SelectedSource;
+        NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
+    }
+
+    // SaeidN S25: create (or reuse) a category by name and assign the
+    // selection to it. Returns the error to show, or null on success.
+    public async Task<string?> CreateAndAssignCategoryAsync(string? name)
+    {
+        var result = await ConfigDbHandler.GetOrCreateSubCategory(name);
+        if (!result.Ok)
+        {
+            return result.Error;
+        }
+        await AssignSelectedCategoryAsync(result.Category!.Id);
+        return null;
     }
 
     public async Task EditSubAsync(bool blNew)

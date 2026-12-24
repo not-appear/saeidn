@@ -69,6 +69,17 @@
                             <TextBlock Style="{StaticResource ToolbarTextBlock}" Text="{x:Static resx:ResUI.menuSubShare}" />
                         </StackPanel>
                     </Button>
+                    <Separator />
+                    <!--  SaeidN S25: create/rename/delete subscription categories  -->
+                    <Button x:Name="menuCategories">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon
+                                Margin="{StaticResource MarginRight8}"
+                                VerticalAlignment="Center"
+                                Kind="FolderMultiple" />
+                            <TextBlock Style="{StaticResource ToolbarTextBlock}" Text="Categories" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="menuClose" IsCancel="True">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon
@@ -81,6 +92,16 @@
                 </ToolBar>
             </ToolBarTray>
 
+            <!--  SaeidN S25: search across categories (name, URL, category)  -->
+            <TextBox
+                x:Name="txtSearch"
+                Margin="{StaticResource Margin4}"
+                DockPanel.Dock="Top"
+                materialDesign:HintAssist.Hint="Search subscriptions or category"
+                materialDesign:TextFieldAssist.HasClearButton="True"
+                AutomationProperties.Name="Search subscriptions or category"
+                Style="{StaticResource DefTextBox}" />
+
             <DataGrid
                 x:Name="lstSubscription"
                 AutoGenerateColumns="False"
@@ -88,7 +109,7 @@
                 CanUserAddRows="False"
                 CanUserResizeRows="False"
                 CanUserSortColumns="False"
-                EnableRowVirtualization="True"
+                EnableRowVirtualization="False"
                 GridLinesVisibility="All"
                 HeadersVisibility="Column"
                 IsReadOnly="True"
@@ -111,13 +132,45 @@
                             x:Name="menuSubShare2"
                             Height="{StaticResource MenuItemHeight}"
                             Header="{x:Static resx:ResUI.menuSubShare}" />
+                        <Separator />
+                        <!--  SaeidN S25: assign selected subscription(s) to a category  -->
+                        <MenuItem x:Name="menuSetCategory" Header="Set category" />
+                        <MenuItem x:Name="menuManageCategories" Header="Manage categories…" />
                     </ContextMenu>
                 </DataGrid.ContextMenu>
+                <!--  SaeidN S25: grouped by category, collapsible, counts in headers  -->
+                <DataGrid.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.ContainerStyle>
+                            <Style TargetType="{x:Type GroupItem}">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="{x:Type GroupItem}">
+                                            <Expander IsExpanded="True">
+                                                <Expander.Header>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock FontWeight="Bold" Text="{Binding Name}" />
+                                                        <TextBlock Margin="6,0,0,0" Opacity="0.55" Text="{Binding ItemCount, StringFormat='({0})'}" />
+                                                    </StackPanel>
+                                                </Expander.Header>
+                                                <ItemsPresenter />
+                                            </Expander>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </GroupStyle.ContainerStyle>
+                    </GroupStyle>
+                </DataGrid.GroupStyle>
                 <DataGrid.Columns>
                     <DataGridTextColumn
                         Width="*"
                         Binding="{Binding Remarks}"
                         Header="{x:Static resx:ResUI.LvRemarks}" />
+                    <DataGridTextColumn
+                        Width="170"
+                        Binding="{Binding CategoryName}"
+                        Header="Category" />
                     <DataGridTextColumn
                         Width="*"
                         Binding="{Binding Url}"
