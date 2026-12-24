@@ -111,4 +111,44 @@ public class Decoy222LogicTests
         await message.Contains("Linux/Android").Should().BeTrue();
         await message.Contains("running core was left untouched").Should().BeTrue();
     }
+
+    // SaeidN S31: Windows SNI spoofing via sing-box tls.spoof.
+    [Test]
+    public async Task DecoySniParsing()
+    {
+        await Decoy222Logic.TryGetDecoySni("Decoy222.auto.chatgpt.com").Should().BeEqualTo("auto.chatgpt.com");
+        await Decoy222Logic.TryGetDecoySni("decoy222.example.com").Should().BeEqualTo("example.com");
+        await Decoy222Logic.TryGetDecoySni("Decoy222").Should().BeNull();
+        await Decoy222Logic.TryGetDecoySni("Decoy222.not a host").Should().BeNull();
+        await Decoy222Logic.TryGetDecoySni("oob.0").Should().BeNull();
+        await Decoy222Logic.TryGetDecoySni(null).Should().BeNull();
+    }
+
+    [Test]
+    public async Task Translatable_StandardOnly()
+    {
+        ProfileItem Make(EConfigType type, string network, string security) => new()
+        {
+            ConfigType = type, Address = "188.114.99.0", Port = 443,
+            Network = network, StreamSecurity = security,
+            DialMode = "Decoy222.auto.chatgpt.com",
+        };
+        await Decoy222Logic.IsTranslatable(Make(EConfigType.VLESS, "ws", "tls")).Should().BeTrue();
+        await Decoy222Logic.IsTranslatable(Make(EConfigType.Trojan, "ws", "tls")).Should().BeTrue();
+        await Decoy222Logic.IsTranslatable(Make(EConfigType.VLESS, "httpupgrade", "tls")).Should().BeTrue();
+        await Decoy222Logic.IsTranslatable(Make(EConfigType.Custom, "ws", "tls")).Should().BeFalse();
+        await Decoy222Logic.IsTranslatable(Make(EConfigType.VLESS, "xhttp", "tls")).Should().BeFalse();
+        await Decoy222Logic.IsTranslatable(Make(EConfigType.VLESS, "ws", "reality")).Should().BeFalse();
+        await Decoy222Logic.IsTranslatable(Make(EConfigType.VLESS, "ws", "")).Should().BeFalse();
+        await Decoy222Logic.IsTranslatable(null).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task SpoofMessages_AreClearEnglish()
+    {
+        await Decoy222Logic.TunMessage("n").Contains("proxy mode only").Should().BeTrue();
+        await Decoy222Logic.TunMessage("n").Contains("Turn TUN off").Should().BeTrue();
+        await Decoy222Logic.AdminMessage("n").Contains("administrator").Should().BeTrue();
+        await Decoy222Logic.SpoofMethod.Should().BeEqualTo("wrong-ack");
+    }
 }

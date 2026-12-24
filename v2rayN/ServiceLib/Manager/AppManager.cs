@@ -218,6 +218,14 @@ public sealed class AppManager
     /// </summary>
     public CoreRouting.CoreChoice GetCoreChoice(ProfileItem? profileItem, EConfigType eConfigType)
     {
+        // SaeidN S31: a translatable Decoy222 profile cannot run on Xray
+        // on Windows at all; sing-box runs it with tls.spoof. This wins
+        // over user/Settings picks, which could only fail.
+        if (Decoy222Logic.IsSpoofableHere(profileItem))
+        {
+            return new CoreRouting.CoreChoice(ECoreType.sing_box,
+                "Decoy222 SNI spoofing runs on sing-box (tls.spoof) on Windows");
+        }
         var item = CurrentConfig.CoreTypeItem?.FirstOrDefault(it => it.ConfigType == eConfigType);
         return CoreRouting.Resolve(profileItem?.CoreType, item?.CoreType, eConfigType,
             profileItem?.GetNetwork());

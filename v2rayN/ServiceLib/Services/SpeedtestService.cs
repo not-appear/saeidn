@@ -139,6 +139,20 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             await SetTestResultAsync(lstDecoy, actionType, Decoy222Logic.UnsupportedTestText)
                 .ConfigureAwait(false);
         }
+        // SaeidN S31: spoofable Decoy222 tests through sing-box tls.spoof,
+        // which needs administrator (WinDivert); without it say so plainly
+        // instead of a false -1/hang. No delay is persisted for this.
+        if (!Utils.IsAdministrator())
+        {
+            var lstSpoof = lstSelected
+                .Where(it => Decoy222Logic.IsSpoofableHere(it.Profile)).ToList();
+            if (lstSpoof.Count > 0)
+            {
+                lstSelected = lstSelected.Except(lstSpoof).ToList();
+                await SetTestResultAsync(lstSpoof, actionType, Decoy222Logic.AdminTestText)
+                    .ConfigureAwait(false);
+            }
+        }
         var completedIds = new ConcurrentDictionary<string, byte>();
         // PattN: what needs an Aether core leaves the batch, and is tested one at a time after the rest (design 2.12.1)
         List<ServerTestItem> lstAether = [];

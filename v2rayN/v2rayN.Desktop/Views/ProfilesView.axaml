@@ -444,6 +444,19 @@
                                             Foreground="White"
                                             Text="Decoy222 ⚠" />
                                     </Border>
+                                    <Border
+                                        Margin="{StaticResource MarginLr4}"
+                                        Padding="6,2"
+                                        VerticalAlignment="Center"
+                                        Background="#16A34A"
+                                        CornerRadius="4"
+                                        IsVisible="{Binding IsSpoofable}"
+                                        ToolTip.Tip="{Binding DecoyToolTip}">
+                                        <TextBlock
+                                            FontWeight="Bold"
+                                            Foreground="White"
+                                            Text="SNI spoof" />
+                                    </Border>
                                     <TextBlock
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"

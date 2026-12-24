@@ -205,6 +205,9 @@ public class Tls4Sbox
     public bool? record_fragment { get; set; }
     public List<string>? certificate { get; set; }
     public Ech4Sbox? ech { get; set; }
+    // SaeidN S31: sing-box 1.14+ TLS spoofing (decoy ClientHello)
+    public string? spoof { get; set; }
+    public string? spoof_method { get; set; }
 }
 
 public class Ech4Sbox

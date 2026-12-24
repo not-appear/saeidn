@@ -528,6 +528,14 @@ public partial class CoreConfigSingboxService
                 };
                 tls.insecure = false;
             }
+            // SaeidN S31: Decoy222 standard config -> sing-box tls.spoof.
+            // Address/SNI/Host/Path/UUID/password already come from the
+            // profile; only the decoy SNI + method are added here.
+            if (Decoy222Logic.IsTranslatable(_node))
+            {
+                tls.spoof = Decoy222Logic.TryGetDecoySni(_node.DialMode);
+                tls.spoof_method = Decoy222Logic.SpoofMethod;
+            }
             var (ech, _) = ParseEchParam(_node.EchConfigList);
             if (ech is not null)
             {

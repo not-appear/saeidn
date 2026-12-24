@@ -321,4 +321,29 @@ public class CoreConfigSingboxOutboundTests : CoreConfigSingboxServiceTestsBase
         await speedtestCfg.route.default_domain_resolver.Should().NotBeNull();
         await speedtestCfg.route.default_domain_resolver!.strategy.Should().BeEqualTo("prefer_ipv6");
     }
+
+    // SaeidN S31: Decoy222 standard config -> sing-box tls.spoof outbound.
+    [Test]
+    public async Task Decoy222VlessWsTls_GeneratesTlsSpoofOutbound()
+    {
+        var config = CoreConfigTestFactory.CreateConfig(ECoreType.sing_box);
+        CoreConfigTestFactory.BindAppManagerConfig(config);
+        var node = CoreConfigTestFactory.CreateVmessNode(ECoreType.sing_box);
+        node.ConfigType = EConfigType.VLESS;
+        node.Address = "188.114.99.0";
+        node.Port = 443;
+        node.Network = nameof(ETransport.ws);
+        node.StreamSecurity = Global.StreamSecurity;
+        node.Sni = "worker.example.com";
+        node.DialMode = "Decoy222.auto.chatgpt.com";
+        var context = CoreConfigTestFactory.CreateContext(config, node, ECoreType.sing_box);
+
+        var cfg = GenerateConfig(context);
+        var proxy = cfg.outbounds.First(o => o.tag == Global.ProxyTag);
+        await proxy.type.Should().BeEqualTo("vless");
+        await proxy.server.Should().BeEqualTo("188.114.99.0");
+        await proxy.tls!.server_name.Should().BeEqualTo("worker.example.com");
+        await proxy.tls.spoof.Should().BeEqualTo("auto.chatgpt.com");
+        await proxy.tls.spoof_method.Should().BeEqualTo("wrong-ack");
+    }
 }
