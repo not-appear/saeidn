@@ -80,6 +80,10 @@ public sealed class AppManager
         }
 
         SQLiteHelper.Instance.CreateTable<SubItem>();
+        // SaeidN S25: subscription categories (CreateTable also adds the
+        // SubItem.CategoryId column to a pre-S25 guiNDB.db).
+        SQLiteHelper.Instance.CreateTable<SubCategoryItem>();
+        SQLiteHelper.Instance.CreateTable<SubCategoryMetaItem>();
         SQLiteHelper.Instance.CreateTable<ProfileItem>();
         // SaeidN: group filtering/counts over 10k+ profiles need this index.
         SQLiteHelper.Instance.Execute("CREATE INDEX IF NOT EXISTS IX_ProfileItem_Subid ON ProfileItem(Subid)");
@@ -104,6 +108,9 @@ public sealed class AppManager
         _ = StatePort2;
 
         Task.Run(async () => await ConfigDbHandler.MigrateSubItemTypes()).Wait();
+
+        // SaeidN S25: preset subscription categories, seeded once.
+        Task.Run(async () => await ConfigDbHandler.EnsureSubCategoriesSeeded()).Wait();
 
         Task.Run(async () => await ConfigDbHandler.MigrateProfileExtra()).Wait();
 

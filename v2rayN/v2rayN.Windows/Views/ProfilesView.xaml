@@ -54,7 +54,8 @@
                     StaysOpenOnEdit="True"
                     Style="{StaticResource MyOutlinedTextComboBox}"
                     TextSearch.TextPath="Remarks"
-                    ToolTip="{x:Static resx:ResUI.menuSubscription}">
+                    ToolTip="{x:Static resx:ResUI.menuSubscription}"
+                    VirtualizingPanel.IsVirtualizing="False">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel MinWidth="240">
@@ -79,11 +80,53 @@
                             </DockPanel>
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
+
+                    <!--  SaeidN S25: collapsible category sections with counts.
+                          The synthetic "All" group has an empty name and
+                          renders without a header, first in the list.  -->
+                    <ComboBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.ContainerStyle>
+                                <Style TargetType="{x:Type GroupItem}">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="{x:Type GroupItem}">
+                                                <Expander IsExpanded="True">
+                                                    <Expander.Header>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock FontWeight="Bold" Text="{Binding Name}" />
+                                                            <TextBlock Margin="6,0,0,0" Opacity="0.55" Text="{Binding ItemCount, StringFormat='({0})'}" />
+                                                        </StackPanel>
+                                                    </Expander.Header>
+                                                    <ItemsPresenter Margin="12,0,0,0" />
+                                                </Expander>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Name}" Value="">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="{x:Type GroupItem}">
+                                                        <ItemsPresenter />
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </GroupStyle.ContainerStyle>
+                        </GroupStyle>
+                    </ComboBox.GroupStyle>
                     <ComboBox.ContextMenu>
                         <ContextMenu Style="{StaticResource DefContextMenu}">
                             <MenuItem x:Name="menuSubEdit" Header="{x:Static resx:ResUI.menuSubEdit}" />
                             <MenuItem x:Name="menuSubAdd" Header="{x:Static resx:ResUI.menuSubAdd}" />
                             <MenuItem x:Name="menuSubDelete" Header="{x:Static resx:ResUI.menuSubDelete}" />
+                            <Separator />
+                            <!--  SaeidN S25: assign the selected subscription to a category  -->
+                            <MenuItem x:Name="menuSetCategory" Header="Set category" />
+                            <MenuItem x:Name="menuManageCategories" Header="Manage categories…" />
                         </ContextMenu>
                     </ComboBox.ContextMenu>
                 </ComboBox>
@@ -165,6 +208,7 @@
                                     <Button.ContextMenu>
                                         <ContextMenu Style="{StaticResource DefContextMenu}">
                                             <MenuItem Click="PinnedChipUnpin_Click" Header="{x:Static resx:ResUI.menuSubUnpin}" />
+                                            <MenuItem Header="Set category" SubmenuOpened="PinnedChipCategory_SubmenuOpened" />
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                     <TextBlock Text="{Binding Remarks}" TextTrimming="CharacterEllipsis" />

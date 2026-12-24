@@ -1,9 +1,18 @@
+using System.Windows.Controls;
+using System.Windows.Data;
 using MaterialDesignThemes.Wpf;
+using v2rayN.Base;
 
 namespace v2rayN.Views;
 
 public partial class SubSettingWindow
 {
+    // SaeidN S25: grouped/filtered view over the flat SubItems list —
+    // category sections (collapsible, counts in headers), uncategorized
+    // last, search across name/URL/category. View-only sorting, so the
+    // subscriptions' own Sort order is untouched.
+    private CollectionViewSource? _view;
+
     public SubSettingWindow()
     {
         InitializeComponent();
@@ -11,12 +20,25 @@ public partial class SubSettingWindow
         Closing += SubSettingWindow_Closing;
         lstSubscription.MouseDoubleClick += LstSubscription_MouseDoubleClick;
         lstSubscription.SelectionChanged += LstSubscription_SelectionChanged;
+        lstSubscription.ContextMenuOpening += LstSubscription_ContextMenuOpening;
         menuClose.Click += menuClose_Click;
 
         this.WhenActivated(disposables =>
         {
-            this.OneWayBind(ViewModel, vm => vm.SubItems, v => v.lstSubscription.ItemsSource).DisposeWith(disposables);
+            _view = new CollectionViewSource { Source = ViewModel.SubItems };
+            _view.SortDescriptions.Add(new SortDescription(nameof(SubItem.CategorySort), ListSortDirection.Ascending));
+            _view.SortDescriptions.Add(new SortDescription(nameof(SubItem.CategoryName), ListSortDirection.Ascending));
+            _view.SortDescriptions.Add(new SortDescription(nameof(SubItem.Sort), ListSortDirection.Ascending));
+            _view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SubItem.CategoryName)));
+            _view.Filter += (_, e) =>
+                e.Accepted = e.Item is SubItem item
+                             && SubCategoryLogic.MatchesFilter(item, ViewModel.SearchText);
+            lstSubscription.ItemsSource = _view.View;
             this.Bind(ViewModel, vm => vm.SelectedSource, v => v.lstSubscription.SelectedItem).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.SearchText, v => v.txtSearch.Text).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.SearchText)
+                .Subscribe(_ => _view?.View.Refresh())
+                .DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.SubAddCmd, v => v.menuSubAdd).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SubDeleteCmd, v => v.menuSubDelete).DisposeWith(disposables);
@@ -27,6 +49,8 @@ public partial class SubSettingWindow
             this.BindCommand(ViewModel, vm => vm.SubDeleteCmd, v => v.menuSubDelete2).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SubEditCmd, v => v.menuSubEdit2).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SubShareCmd, v => v.menuSubShare2).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.CategoriesCmd, v => v.menuCategories).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.CategoriesCmd, v => v.menuManageCategories).DisposeWith(disposables);
 
             ViewModel.ShowYesNoInteraction.RegisterHandler(interaction =>
             {
@@ -77,6 +101,22 @@ public partial class SubSettingWindow
     private void LstSubscription_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         ViewModel?.EditSubAsync(false);
+    }
+
+    // SaeidN S25: "Set category" submenu for the selected row(s),
+    // rebuilt on each opening with the current category checked.
+    private async void LstSubscription_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (ViewModel == null)
+        {
+            return;
+        }
+        menuSetCategory.IsEnabled = ViewModel.SelectedSource?.Id.IsNotEmpty() == true;
+        await SubCategoryMenu.FillAsync(
+            menuSetCategory,
+            ViewModel.SelectedSource,
+            categoryId => ViewModel.AssignSelectedCategoryAsync(categoryId),
+            name => ViewModel.CreateAndAssignCategoryAsync(name));
     }
 
     private void LstSubscription_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)

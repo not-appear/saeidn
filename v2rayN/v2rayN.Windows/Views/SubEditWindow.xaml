@@ -55,6 +55,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="SubEditLabel" />
@@ -99,6 +100,24 @@
                         Grid.Row="2"
                         Grid.Column="1"
                         Margin="{StaticResource Margin4}"
+                        Style="{StaticResource MyOutlinedTextComboBox}" />
+
+                    <!--  SaeidN S25: pick a category or type a new name (created on save); empty = no category  -->
+                    <TextBlock
+                        Grid.Row="3"
+                        Grid.Column="0"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource ToolbarTextBlock}"
+                        Text="Category" />
+                    <ComboBox
+                        x:Name="cmbCategory"
+                        Grid.Row="3"
+                        Grid.Column="1"
+                        Margin="{StaticResource Margin4}"
+                        materialDesign:HintAssist.Hint="Pick or type a new category; empty = no category"
+                        AutomationProperties.Name="Category"
+                        IsEditable="True"
                         Style="{StaticResource MyOutlinedTextComboBox}" />
                 </Grid>
 

@@ -38,6 +38,7 @@ public class SimpleViewLocator : IViewLocator
         Register<StatusBarViewModel, StatusBarView>();
         Register<SubEditViewModel, SubEditWindow>();
         Register<SubSettingViewModel, SubSettingWindow>();
+        Register<SubCategoriesViewModel, SubCategoriesWindow>(); // SaeidN S25
         Register<SubscriptionWorkflowViewModel, SubscriptionWorkflowView>();
         Register<ThemeSettingViewModel, ThemeSettingView>();
     }

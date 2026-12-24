@@ -34,5 +34,6 @@ global using ServiceLib.Models.Configs;
 global using ServiceLib.Models.Dto;
 global using ServiceLib.Models.Entities;
 global using ServiceLib.Resx;
+global using ServiceLib.Services.SubCategories; // SaeidN S25
 global using ServiceLib.ViewModels;
 global using v2rayN.Common;
