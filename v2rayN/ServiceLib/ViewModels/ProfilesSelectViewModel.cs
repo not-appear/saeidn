@@ -193,7 +193,8 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
         var subItems = await ConfigDbQuery.SubItems();
         // SaeidN S28: Favorites is pickable here too, beside "All".
         subItems.Insert(0, FavoritesLogic.CreateGroupItem());
-        subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
+        // S30: headerless top display fields (see ProfilesViewModel).
+        subItems.Insert(0, SubCategoryLogic.CreateAllGroupItem(ResUI.AllGroupServers));
 
         // SaeidN: per-group server counts for the group selector dropdown.
         await ConfigDbQuery.FillServerCounts(subItems);

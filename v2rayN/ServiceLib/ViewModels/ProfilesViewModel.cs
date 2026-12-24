@@ -913,7 +913,10 @@ public partial class ProfilesViewModel : MyReactiveObject
         // SaeidN S28: "All", then the virtual "★ Favorites", then the
         // subscriptions grouped by category.
         subItems.Insert(0, FavoritesLogic.CreateGroupItem());
-        subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
+        // S30: CreateAllGroupItem, not a bare SubItem — the synthetic
+        // "All" must carry its headerless top display fields itself
+        // (see SubCategoryLogic.CreateAllGroupItem).
+        subItems.Insert(0, SubCategoryLogic.CreateAllGroupItem(ResUI.AllGroupServers));
 
         // SaeidN: per-group server counts for the group selector dropdown.
         await ConfigDbQuery.FillServerCounts(subItems);
