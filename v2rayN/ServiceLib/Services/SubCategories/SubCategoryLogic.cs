@@ -27,6 +27,28 @@ public static class SubCategoryLogic
         new() { Id = "saeidn-cat-suspended-cf-subs", Name = "Suspended CF Subs", Sort = 40 },
     ];
 
+    /// <summary>
+    /// The synthetic "All" entry for the group dropdowns: headerless
+    /// section (empty CategoryName), first in the list (CategorySort
+    /// AllGroupSort, Sort 0; "★ Favorites" follows with Sort 1).
+    /// It must carry its display fields itself: callers insert it after
+    /// ConfigDbQuery.SubItems() has filled the real subscriptions, so
+    /// FillDisplay never sees it — a bare <c>new SubItem</c> keeps the
+    /// field defaults (CategoryName "Uncategorized", CategorySort
+    /// int.MaxValue) and the grouped dropdown then merges "All" into
+    /// the uncategorized section at the bottom, behind Favorites
+    /// (SaeidN S30 parity fix; that was the S25–S29 behaviour).
+    /// </summary>
+    public static SubItem CreateAllGroupItem(string remarks) => new()
+    {
+        Remarks = remarks,
+        Sort = 0,
+        CategoryName = string.Empty,
+        CategorySort = AllGroupSort,
+        CategoryHidden = false,
+        CategoryCollapsed = false,
+    };
+
     public const string SeededMetaId = "seeded";
 
     // SaeidN S26: SubCategoryMetaItem row holding the uncategorized
