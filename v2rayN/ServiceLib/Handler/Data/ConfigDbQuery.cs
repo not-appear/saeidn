@@ -41,7 +41,11 @@ public class ConfigDbQuery
         }
         try
         {
-            SubCategoryLogic.FillDisplay(items, await SubCategories());
+            var categories = await SubCategories();
+            // SaeidN S26: uncategorized section's persisted collapse.
+            var meta = await SQLiteHelper.Instance.TableAsync<SubCategoryMetaItem>()
+                .FirstOrDefaultAsync(t => t.Id == SubCategoryLogic.UncategorizedCollapsedMetaId);
+            SubCategoryLogic.FillDisplay(items, categories, meta?.Value == "1");
         }
         catch (Exception ex)
         {
