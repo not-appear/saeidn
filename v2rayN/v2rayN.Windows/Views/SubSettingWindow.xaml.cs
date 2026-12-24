@@ -17,6 +17,11 @@ public partial class SubSettingWindow
     {
         InitializeComponent();
 
+        // SaeidN S27: grouped DataGrid star widths can solve to
+        // MinColumnWidth on first (empty) layout and never re-solve,
+        // blanking all rows. Re-assert star widths after load/resize.
+        Loaded += (_, _) => ResolveColumnWidths();
+        SizeChanged += (_, _) => ResolveColumnWidths();
         Closing += SubSettingWindow_Closing;
         lstSubscription.MouseDoubleClick += LstSubscription_MouseDoubleClick;
         lstSubscription.SelectionChanged += LstSubscription_SelectionChanged;
@@ -37,7 +42,14 @@ public partial class SubSettingWindow
             this.Bind(ViewModel, vm => vm.SelectedSource, v => v.lstSubscription.SelectedItem).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SearchText, v => v.txtSearch.Text).DisposeWith(disposables);
             ViewModel.WhenAnyValue(x => x.SearchText)
-                .Subscribe(_ => _view?.View.Refresh())
+                .Subscribe(_ =>
+                {
+                    _view?.View.Refresh();
+                    // SaeidN S27: Refresh can re-trigger the collapsed
+                    // star-width solve; re-assert after layout settles.
+                    Dispatcher.BeginInvoke(ResolveColumnWidths,
+                        System.Windows.Threading.DispatcherPriority.Loaded);
+                })
                 .DisposeWith(disposables);
 
             this.BindCommand(ViewModel, vm => vm.SubAddCmd, v => v.menuSubAdd).DisposeWith(disposables);
@@ -76,6 +88,20 @@ public partial class SubSettingWindow
             }).DisposeWith(disposables);
         });
         WindowsUtils.SetDarkBorder(this, ConfigTextHandler.Config.UiItem.CurrentTheme);
+    }
+
+    // SaeidN S27: force WPF to re-solve star column widths. Assigning a
+    // fresh star DataGridLength invalidates the cached (possibly
+    // collapsed-to-20px) solve; MinWidth floors in XAML bound the result.
+    private void ResolveColumnWidths()
+    {
+        foreach (var column in lstSubscription.Columns)
+        {
+            if (column.Width.IsStar)
+            {
+                column.Width = new DataGridLength(column.Width.Value, DataGridLengthUnitType.Star);
+            }
+        }
     }
 
     private async Task ShareSub(string url)
