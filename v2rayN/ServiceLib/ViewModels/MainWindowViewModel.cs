@@ -794,6 +794,25 @@ public partial class MainWindowViewModel : MyReactiveObject
                 return;
             }
 
+            // SaeidN S31: translatable Decoy222 connects via sing-box
+            // tls.spoof (WinDivert) — proxy mode + administrator only.
+            // Refuse before LoadCore so TUN cannot crash Windows and a
+            // running core keeps running.
+            var spoof = Decoy222Logic.FindSpoofableInContext(allResult.MainResult.Context)
+                        ?? Decoy222Logic.FindSpoofableInContext(allResult.PreSocksResult?.Context);
+            if (spoof != null && allResult.MainResult.Context.IsTunEnabled)
+            {
+                NoticeManager.Instance.SendMessageAndEnqueue(Decoy222Logic.TunMessage(spoof.Remarks));
+                Logging.SaveLog($"SNI spoof guard: reload refused with TUN on, {spoof.Remarks} ({spoof.IndexId})");
+                return;
+            }
+            if (spoof != null && !Utils.IsAdministrator())
+            {
+                NoticeManager.Instance.SendMessageAndEnqueue(Decoy222Logic.AdminMessage(spoof.Remarks));
+                Logging.SaveLog($"SNI spoof guard: reload refused without administrator, {spoof.Remarks} ({spoof.IndexId})");
+                return;
+            }
+
             await Task.Run(async () =>
             {
                 await LoadCore(allResult.MainResult.Context, allResult.PreSocksResult?.Context);

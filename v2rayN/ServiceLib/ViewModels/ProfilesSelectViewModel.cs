@@ -227,7 +227,11 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
                         SubRemarks = t.SubRemarks,
                         IsFavorite = t.IsFavorite,
                         DialMode = t.DialMode,
-                        IsDecoy222 = Decoy222Logic.IsDecoy222DialMode(t.DialMode),
+                        IsSpoofable = Decoy222Logic.IsTranslatable(t.ConfigType, t.Network,
+                            t.StreamSecurity, t.DialMode),
+                        IsDecoy222 = !Decoy222Logic.IsTranslatable(t.ConfigType, t.Network,
+                                         t.StreamSecurity, t.DialMode)
+                                     && Decoy222Logic.IsDecoy222DialMode(t.DialMode),
                         IsActive = t.IndexId == _config.IndexId,
                         Sort = t33?.Sort ?? 0,
                         Delay = t33?.Delay ?? 0,

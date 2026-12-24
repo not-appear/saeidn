@@ -992,9 +992,13 @@ public partial class ProfilesViewModel : MyReactiveObject
                 DialMode = t.DialMode,
                 // SaeidN S28: Decoy222 badge; Custom configs carry the
                 // dialMode inside their file, not the DialMode field.
-                IsDecoy222 = Decoy222Logic.IsDecoy222DialMode(t.DialMode)
-                             || (t.ConfigType is EConfigType.Custom or EConfigType.Outbound
-                                 && Decoy222Logic.CustomConfigUsesDecoy222(t.Address)),
+                IsSpoofable = Decoy222Logic.IsTranslatable(t.ConfigType, t.Network,
+                    t.StreamSecurity, t.DialMode),
+                IsDecoy222 = !Decoy222Logic.IsTranslatable(t.ConfigType, t.Network,
+                                 t.StreamSecurity, t.DialMode)
+                             && (Decoy222Logic.IsDecoy222DialMode(t.DialMode)
+                                 || (t.ConfigType is EConfigType.Custom or EConfigType.Outbound
+                                     && Decoy222Logic.CustomConfigUsesDecoy222(t.Address))),
                 IsActive = t.IndexId == indexId,
                 Sort = t33?.Sort ?? 0,
                 Delay = t33?.Delay ?? 0,
@@ -1206,6 +1210,22 @@ public partial class ProfilesViewModel : MyReactiveObject
             NoticeManager.Instance.SendMessageAndEnqueue(
                 Decoy222Logic.UnsupportedMessage(item.Remarks));
             Logging.SaveLog($"Decoy222 guard: connect refused for {item.Remarks} ({item.IndexId})");
+            return;
+        }
+
+        // SaeidN S31: translatable Decoy222 connects via sing-box
+        // tls.spoof — proxy mode + administrator only; refuse before
+        // switching the default so nothing is disturbed.
+        if (Decoy222Logic.IsSpoofableHere(item) && _config.TunModeItem.EnableTun)
+        {
+            NoticeManager.Instance.SendMessageAndEnqueue(Decoy222Logic.TunMessage(item.Remarks));
+            Logging.SaveLog($"SNI spoof guard: connect refused with TUN on for {item.Remarks} ({item.IndexId})");
+            return;
+        }
+        if (Decoy222Logic.IsSpoofableHere(item) && !Utils.IsAdministrator())
+        {
+            NoticeManager.Instance.SendMessageAndEnqueue(Decoy222Logic.AdminMessage(item.Remarks));
+            Logging.SaveLog($"SNI spoof guard: connect refused without administrator for {item.Remarks} ({item.IndexId})");
             return;
         }
 
