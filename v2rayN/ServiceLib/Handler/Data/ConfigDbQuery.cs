@@ -4,15 +4,50 @@ public class ConfigDbQuery
 {
     public static async Task<List<SubItem>?> SubItems()
     {
-        return await SQLiteHelper.Instance.TableAsync<SubItem>().OrderBy(t => t.Sort).ToListAsync();
+        var items = await SQLiteHelper.Instance.TableAsync<SubItem>().OrderBy(t => t.Sort).ToListAsync();
+        await FillCategoryDisplay(items);
+        return items;
     }
 
     public static async Task<List<SubItem>?> SubscriptionSubItems()
     {
-        return await SQLiteHelper.Instance.TableAsync<SubItem>()
+        var items = await SQLiteHelper.Instance.TableAsync<SubItem>()
             .Where(t => t.SubItemType == ESubItemType.Subscription)
             .OrderBy(t => t.Sort)
             .ToListAsync();
+        await FillCategoryDisplay(items);
+        return items;
+    }
+
+    // SaeidN S25: all user categories in display order. Ensures the
+    // preset categories are seeded once (first run / restored backup
+    // without them), so every list that shows categories sees them.
+    public static async Task<List<SubCategoryItem>> SubCategories()
+    {
+        await ConfigDbHandler.EnsureSubCategoriesSeeded();
+        var items = await SQLiteHelper.Instance.TableAsync<SubCategoryItem>().ToListAsync();
+        return SubCategoryLogic.Ordered(items);
+    }
+
+    // SaeidN S25: fill CategoryName/CategorySort for grouping. A missing
+    // category table (backup from before S25, converter-made DB) must
+    // never break the subscription list: everything just reads as
+    // uncategorized until InitApp creates the tables.
+    public static async Task FillCategoryDisplay(List<SubItem>? items)
+    {
+        if (items is not { Count: > 0 })
+        {
+            return;
+        }
+        try
+        {
+            SubCategoryLogic.FillDisplay(items, await SubCategories());
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(FillCategoryDisplay), ex);
+            SubCategoryLogic.FillDisplay(items, []);
+        }
     }
 
     // SaeidN S7: capped profile sample for diagnostics family probes.
@@ -65,7 +100,12 @@ public class ConfigDbQuery
 
     public static async Task<SubItem?> GetSubItem(string? subid)
     {
-        return await SQLiteHelper.Instance.TableAsync<SubItem>().FirstOrDefaultAsync(t => t.Id == subid);
+        var item = await SQLiteHelper.Instance.TableAsync<SubItem>().FirstOrDefaultAsync(t => t.Id == subid);
+        if (item != null)
+        {
+            await FillCategoryDisplay([item]);
+        }
+        return item;
     }
 
     public static async Task<List<ProfileItem>?> ProfileItems(string subid)

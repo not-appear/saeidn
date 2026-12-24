@@ -22,6 +22,14 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
     [Reactive]
     public partial string NextProfile { get; set; }
 
+    // SaeidN S25: category of this subscription, by name. Pick an
+    // existing one or type a new name (created on save); empty = no
+    // category. CategoryNames feeds the editable combo box.
+    [Reactive]
+    public partial string CategoryName { get; set; }
+
+    public BulkObservableCollection<string> CategoryNames { get; } = [];
+
     public ReactiveCommand<RxVoid, RxVoid> SelectPrevProfileCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SelectNextProfileCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SaveCmd { get; }
@@ -56,9 +64,36 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         CustomCoreType = SelectedSource.CustomCoreType?.ToString() ?? string.Empty;
         PrevProfile = SelectedSource.PrevProfile;
         NextProfile = SelectedSource.NextProfile;
+        // CategoryName display is filled by ConfigDbQuery; the
+        // uncategorized label means "no category" in this editor.
+        CategoryName = subItem.CategoryId.IsNotEmpty()
+            && subItem.CategoryName != SubCategoryLogic.UncategorizedName
+            ? subItem.CategoryName
+            : string.Empty;
+        _ = LoadCategoryNamesAsync();
 
         this.WhenAnyValue(x => x.SubItemType)
             .Subscribe(type => IsShowSubscription = type == ESubItemType.Subscription);
+    }
+
+    private async Task LoadCategoryNamesAsync()
+    {
+        try
+        {
+            var categories = await ConfigDbQuery.SubCategories();
+            CategoryNames.ReplaceRange(categories.Select(t => t.Name));
+            // The sub may have been opened from a list that did not fill
+            // the display name; resolve it from the stored id.
+            if (CategoryName.IsNullOrEmpty() && SelectedSource.CategoryId.IsNotEmpty())
+            {
+                CategoryName = categories.FirstOrDefault(t => t.Id == SelectedSource.CategoryId)?.Name
+                               ?? string.Empty;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(SubEditViewModel), ex);
+        }
     }
 
     private async Task SaveSubAsync()
@@ -132,8 +167,27 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         SelectedSource.PrevProfile = PrevProfile;
         SelectedSource.NextProfile = NextProfile;
 
+        // SaeidN S25: resolve the category name first (a typed new name
+        // is created); an invalid name blocks the save with its reason.
+        string? categoryId = null;
+        if (SubCategoryLogic.NormalizeName(CategoryName) != null)
+        {
+            var category = await ConfigDbHandler.GetOrCreateSubCategory(CategoryName);
+            if (!category.Ok)
+            {
+                NoticeManager.Instance.Enqueue(category.Error);
+                return;
+            }
+            categoryId = category.Category!.Id;
+        }
+        SelectedSource.CategoryId = categoryId;
+
         if (await ConfigDbHandler.AddSubItem(SelectedSource) == 0)
         {
+            // AddSubItem does not copy CategoryId on update (stale-item
+            // guard); assignment is this explicit step. For a new sub
+            // AddSubItem has just assigned SelectedSource.Id.
+            await ConfigDbHandler.SetSubCategory(SelectedSource.Id, categoryId);
             NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
             RequestClose?.Invoke(this, EventArgs.Empty);
         }

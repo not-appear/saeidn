@@ -35,7 +35,7 @@
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
 
             <StackPanel Grid.IsSharedSizeScope="True">
-                <Grid RowDefinitions="Auto,Auto,Auto">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="SubEditLabel" />
                         <ColumnDefinition Width="400" />
@@ -75,6 +75,20 @@
                         Grid.Column="1"
                         Width="200"
                         Margin="{StaticResource Margin4}" />
+
+                    <!--  SaeidN S25: category name; type a new one to create it, empty = no category  -->
+                    <TextBlock
+                        Grid.Row="3"
+                        Grid.Column="0"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        Text="Category" />
+                    <AutoCompleteBox
+                        x:Name="cmbCategory"
+                        Grid.Row="3"
+                        Grid.Column="1"
+                        Margin="{StaticResource Margin4}"
+                        PlaceholderText="Pick or type a new category; empty = no category" />
                 </Grid>
 
                 <Grid x:Name="gridSubscription" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">

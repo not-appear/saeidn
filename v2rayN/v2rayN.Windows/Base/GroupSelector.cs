@@ -52,6 +52,16 @@ public sealed class GroupSelector : IDisposable
         _combo = combo;
         _getSelected = getSelected;
         _view = new CollectionViewSource { Source = items };
+        // SaeidN S25: group the dropdown by subscription category.
+        // Sorting is view-only (the underlying collection keeps its
+        // Sort order): "All" first (empty section name, header hidden),
+        // then categories in their order, uncategorized last; inside a
+        // category the subscriptions keep their own Sort order. The
+        // collapsible headers + counts are the ComboBox GroupStyle.
+        _view.SortDescriptions.Add(new SortDescription(nameof(SubItem.CategorySort), ListSortDirection.Ascending));
+        _view.SortDescriptions.Add(new SortDescription(nameof(SubItem.CategoryName), ListSortDirection.Ascending));
+        _view.SortDescriptions.Add(new SortDescription(nameof(SubItem.Sort), ListSortDirection.Ascending));
+        _view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SubItem.CategoryName)));
         _view.Filter += OnViewFilter;
         // SaeidN: see header — currency must not drive selection.
         _combo.IsSynchronizedWithCurrentItem = false;
@@ -105,9 +115,10 @@ public sealed class GroupSelector : IDisposable
 
     private void OnViewFilter(object sender, FilterEventArgs e)
     {
+        // SaeidN S25: search across categories — name or category name
+        // (typing a category shows its whole section).
         e.Accepted = _filter.IsNullOrEmpty()
-            || (e.Item is SubItem item
-                && item.Remarks?.Contains(_filter, StringComparison.CurrentCultureIgnoreCase) == true);
+            || (e.Item is SubItem item && SubCategoryLogic.MatchesFilter(item, _filter));
     }
 
     private void OnPreviewTextInput(object sender, TextCompositionEventArgs e)

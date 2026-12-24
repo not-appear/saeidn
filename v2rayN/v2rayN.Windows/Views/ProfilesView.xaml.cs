@@ -24,6 +24,9 @@ public partial class ProfilesView
         lstProfiles.SelectionChanged += LstProfiles_SelectionChanged;
         lstProfiles.LoadingRow += LstProfiles_LoadingRow;
         menuSelectAll.Click += menuSelectAll_Click;
+        // SaeidN S25: category assignment for the selected subscription.
+        cmbGroup.ContextMenuOpening += CmbGroup_ContextMenuOpening;
+        menuManageCategories.Click += MenuManageCategories_Click;
 
         if (_config.UiItem.EnableDragDropSort)
         {
@@ -357,6 +360,48 @@ public partial class ProfilesView
         if (sender is FrameworkElement { DataContext: SubItem sub })
         {
             ViewModel?.TogglePinSubCmd.Execute(sub).Subscribe();
+        }
+    }
+
+    // SaeidN S25: "Set category" submenu of the group selector, built
+    // fresh on each opening for the currently selected subscription.
+    private async void CmbGroup_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var sub = ViewModel?.SelectedSub;
+        menuSetCategory.IsEnabled = sub?.Id.IsNotEmpty() == true;
+        if (ViewModel == null || sub == null)
+        {
+            return;
+        }
+        await SubCategoryMenu.FillAsync(
+            menuSetCategory,
+            sub,
+            categoryId => ViewModel.AssignSubCategoryAsync(sub, categoryId),
+            name => ViewModel.CreateAndAssignSubCategoryAsync(sub, name));
+    }
+
+    private async void MenuManageCategories_Click(object sender, RoutedEventArgs e)
+    {
+        var manager = new SubCategoriesViewModel();
+        await AppManager.Instance.WindowDialog.ShowDialogAsync(manager);
+        if (manager.IsModified && ViewModel != null)
+        {
+            await ViewModel.RefreshSubscriptions();
+        }
+    }
+
+    // SaeidN S25: "Set category" on a pinned chip.
+    private async void PinnedChipCategory_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem menuItem
+            && menuItem.DataContext is SubItem sub
+            && ViewModel != null)
+        {
+            await SubCategoryMenu.FillAsync(
+                menuItem,
+                sub,
+                categoryId => ViewModel.AssignSubCategoryAsync(sub, categoryId),
+                name => ViewModel.CreateAndAssignSubCategoryAsync(sub, name));
         }
     }
 

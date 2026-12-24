@@ -40,6 +40,7 @@ public class SimpleViewLocator : IDataTemplate
         RegisterViewFactory<StatusBarViewModel, StatusBarView>();
         RegisterViewFactory<SubEditViewModel, SubEditWindow>();
         RegisterViewFactory<SubSettingViewModel, SubSettingWindow>();
+        RegisterViewFactory<SubCategoriesViewModel, SubCategoriesWindow>(); // SaeidN S25
         RegisterViewFactory<ThemeSettingViewModel, ThemeSettingView>();
     }
 
