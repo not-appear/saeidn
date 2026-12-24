@@ -11,6 +11,16 @@ public partial class ProfilesView
 {
     private static Config _config;
     private static readonly string _tag = "ProfilesView";
+    // SaeidN S29: amber of the ★ row star, for the Favorites button's
+    // highlighted state while the Favorites group is selected.
+    private static readonly SolidColorBrush FavoritesActiveBrush = CreateFrozenBrush(0xF5, 0x9E, 0x0B);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     public ProfilesView()
     {
@@ -67,6 +77,31 @@ public partial class ProfilesView
             this.OneWayBind(ViewModel, vm => vm.ShowFavoritesEmpty, v => v.txtFavoritesEmpty.Visibility,
                 show => show ? Visibility.Visible : Visibility.Collapsed).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.CanEditSelectedSub, v => v.btnEditSub.IsEnabled).DisposeWith(disposables);
+            // SaeidN S29: star button beside the filter box (toggle into
+            // Favorites / back), its ☆/★ + count text, and the amber
+            // highlight while Favorites is selected. Set from code: a
+            // XAML DataTrigger would bind to the never-set DataContext.
+            this.BindCommand(ViewModel, vm => vm.ToggleFavoritesGroupCmd, v => v.btnFavorites).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.FavoritesButtonText, v => v.txtFavoritesButton.Text).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.IsFavoritesSelected)
+                .Subscribe(active =>
+                {
+                    if (active)
+                    {
+                        btnFavorites.Background = FavoritesActiveBrush;
+                        btnFavorites.BorderBrush = FavoritesActiveBrush;
+                        btnFavorites.Foreground = Brushes.Black;
+                        txtFavoritesButton.FontWeight = FontWeights.Bold;
+                    }
+                    else
+                    {
+                        btnFavorites.ClearValue(Button.BackgroundProperty);
+                        btnFavorites.ClearValue(Button.BorderBrushProperty);
+                        btnFavorites.ClearValue(Button.ForegroundProperty);
+                        txtFavoritesButton.FontWeight = FontWeights.Normal;
+                    }
+                })
+                .DisposeWith(disposables);
 
             //servers delete
             this.BindCommand(ViewModel, vm => vm.EditServerCmd, v => v.menuEditServer).DisposeWith(disposables);
