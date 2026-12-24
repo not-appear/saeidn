@@ -36,7 +36,8 @@ global using ServiceLib.Services.Smart; // SaeidN S8: smart select + Iran preset
 global using ServiceLib.Services.Resilient; // SaeidN S9: resilient sub update + large-list pack
 global using ServiceLib.Services.CoreRouting; // SaeidN S10: auto protocol -> core routing
 global using ServiceLib.Services.DirectExceptions;
-global using ServiceLib.Services.SubCategories; // SaeidN S25: subscription categories // SaeidN S21
+global using ServiceLib.Services.SubCategories;
+global using ServiceLib.Services.Favorites; // SaeidN S28: Favorites // SaeidN S25: subscription categories // SaeidN S21
 global using ServiceLib.ViewModels; // SaeidN S21
 global using ServiceLib.Services.CoreConfig;
 global using ServiceLib.Services.Statistics;

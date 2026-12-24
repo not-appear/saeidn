@@ -98,6 +98,10 @@ public partial class AddGroupServerViewModel : MyReactiveObject, ICloseable
         };
 
         var subs = await ConfigDbQuery.SubItems();
+        // SaeidN S28: a policy group / chain can take the starred
+        // configs as its children (SubChildItems = the Favorites id,
+        // resolved by ConfigDbQuery.ProfileItems).
+        subs.Insert(0, FavoritesLogic.CreateGroupItem());
         subs.Add(new SubItem());
         SubItems.AddRange(subs);
         SelectedSubItem = SubItems.FirstOrDefault(s => s.Id == protocolExtra?.SubChildItems);

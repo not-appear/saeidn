@@ -38,5 +38,6 @@ global using ServiceLib.Models.Configs;
 global using ServiceLib.Models.Dto;
 global using ServiceLib.Models.Entities;
 global using ServiceLib.Resx;
-global using ServiceLib.Services.SubCategories; // SaeidN S25
+global using ServiceLib.Services.SubCategories;
+global using ServiceLib.Services.Favorites; // SaeidN S28 // SaeidN S25
 global using ServiceLib.ViewModels;
