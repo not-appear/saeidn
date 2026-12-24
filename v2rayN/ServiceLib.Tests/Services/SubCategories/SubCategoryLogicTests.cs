@@ -104,6 +104,50 @@ public class SubCategoryLogicTests
         await unknown.CategorySort.Should().BeEqualTo(SubCategoryLogic.UncategorizedSort);
     }
 
+    // SaeidN S30: main group dropdown parity — All, then Favorites,
+    // then categories in Sort order with subs by their own Sort,
+    // hidden categories excluded, Uncategorized last. Simulates the
+    // WPF GroupSelector view (sort CategorySort/CategoryName/Sort,
+    // filter IsVisibleInTopSelector) over the list RefreshSubscriptions
+    // builds: real subs filled by FillDisplay, synthetic All/Favorites
+    // inserted afterwards. Regression: a bare "All" SubItem kept the
+    // Uncategorized/int.MaxValue field defaults, so Favorites came
+    // first and "All" merged into the bottom Uncategorized section.
+    [Test]
+    public async Task DropdownOrder_AllFavoritesCategoriesHiddenUncategorized()
+    {
+        var hidden = Cat("h", "Hidden", 5);
+        hidden.Hidden = true;
+        var categories = new[] { Cat("b", "Beta", 20), hidden, Cat("a", "Alpha", 10) };
+        var subs = new List<SubItem>
+        {
+            Sub("b2", "beta-two", "b", 40),
+            Sub("u1", "loose", null, 10),
+            Sub("a2", "alpha-two", "a", 30),
+            Sub("h1", "hidden-one", "h", 10),
+            Sub("a1", "alpha-one", "a", 20),
+            Sub("b1", "beta-one", "b", 10),
+            Sub("u2", "stale", "gone", 5),
+        };
+        SubCategoryLogic.FillDisplay(subs, categories);
+        subs.Insert(0, FavoritesLogic.CreateGroupItem());
+        subs.Insert(0, SubCategoryLogic.CreateAllGroupItem("All"));
+
+        var dropdown = subs
+            .Where(t => SubCategoryLogic.IsVisibleInTopSelector(t, null))
+            .OrderBy(t => t.CategorySort)
+            .ThenBy(t => t.CategoryName)
+            .ThenBy(t => t.Sort)
+            .ToList();
+
+        await string.Join(",", dropdown.Select(t => t.Remarks)).Should().BeEqualTo(
+            "All,★ Favorites,alpha-one,alpha-two,beta-one,beta-two,stale,loose");
+        // Headerless top section: All + Favorites share the empty name.
+        await dropdown[0].CategoryName.Should().BeEqualTo(string.Empty);
+        await dropdown[1].CategoryName.Should().BeEqualTo(string.Empty);
+        await dropdown[^1].CategoryName.Should().BeEqualTo(SubCategoryLogic.UncategorizedName);
+    }
+
     // SaeidN S26: reordering categories and subscriptions.
     [Test]
     public async Task MovedCategories_UpDownTopBottomRenumbersAndEdgesAreNoOps()
