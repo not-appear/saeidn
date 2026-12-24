@@ -611,6 +611,15 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     public async Task UpdateSubscriptionProcess(string subId, bool blProxy)
     {
+        // SaeidN S28: "update current subscription" while the virtual
+        // Favorites group is selected has no single subscription to
+        // update; say so instead of a misleading "no valid subscription".
+        if (FavoritesLogic.IsFavoritesGroup(subId))
+        {
+            NoticeManager.Instance.Enqueue(
+                "Favorites is a virtual group — open a subscription to update it, or update all subscriptions.");
+            return;
+        }
         var running = Interlocked.Exchange(ref _subUpdateCts, null);
         if (running != null)
         {
@@ -766,6 +775,22 @@ public partial class MainWindowViewModel : MyReactiveObject
             var allResult = await CoreConfigContextBuilder.BuildAll(_config, profileItem);
             if (NoticeManager.Instance.NotifyValidatorResult(allResult.CombinedValidatorResult) && !allResult.Success)
             {
+                return;
+            }
+
+            // SaeidN S28: Decoy222 guard — Xray refuses any generated
+            // config containing a Decoy222 outbound on Windows/macOS
+            // (selected config, group child, chain hop, custom/ECH
+            // outbound). Refuse here, before LoadCore stops anything:
+            // a running core keeps running on its previous config.
+            var decoy = Decoy222Logic.FindUnsupportedInContext(allResult.MainResult.Context)
+                        ?? Decoy222Logic.FindUnsupportedInContext(allResult.PreSocksResult?.Context);
+            if (decoy != null)
+            {
+                NoticeManager.Instance.SendMessageAndEnqueue(
+                    Decoy222Logic.UnsupportedMessage(decoy.Remarks));
+                Logging.SaveLog(
+                    $"Decoy222 guard: reload refused, offender {decoy.Remarks} ({decoy.IndexId}), default {profileItem.Remarks}");
                 return;
             }
 

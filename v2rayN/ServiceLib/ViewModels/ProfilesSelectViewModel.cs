@@ -191,6 +191,8 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
     private async Task RefreshSubscriptions()
     {
         var subItems = await ConfigDbQuery.SubItems();
+        // SaeidN S28: Favorites is pickable here too, beside "All".
+        subItems.Insert(0, FavoritesLogic.CreateGroupItem());
         subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
 
         // SaeidN: per-group server counts for the group selector dropdown.
@@ -222,6 +224,9 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
                         StreamSecurity = t.StreamSecurity,
                         Subid = t.Subid,
                         SubRemarks = t.SubRemarks,
+                        IsFavorite = t.IsFavorite,
+                        DialMode = t.DialMode,
+                        IsDecoy222 = Decoy222Logic.IsDecoy222DialMode(t.DialMode),
                         IsActive = t.IndexId == _config.IndexId,
                         Sort = t33?.Sort ?? 0,
                         Delay = t33?.Delay ?? 0,

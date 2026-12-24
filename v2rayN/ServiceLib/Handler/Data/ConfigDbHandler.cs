@@ -142,6 +142,34 @@ public static class ConfigDbHandler
         return 0;
     }
 
+    // SaeidN S28: star/unstar configs (Favorites). Column-only update,
+    // so a stale in-memory profile can never overwrite other fields.
+    public static async Task<int> SetProfileFavorite(string? indexId, bool isFavorite)
+    {
+        if (indexId.IsNullOrEmpty())
+        {
+            return -1;
+        }
+        var rows = await SQLiteHelper.Instance.ExecuteAsync(
+            "update ProfileItem set IsFavorite = ? where IndexId = ?",
+            isFavorite ? 1 : 0, indexId);
+        return rows > 0 ? 0 : -1;
+    }
+
+    public static async Task<int> SetProfilesFavorite(IEnumerable<string> indexIds, bool isFavorite)
+    {
+        var ids = indexIds.Where(id => id.IsNotEmpty()).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return -1;
+        }
+        foreach (var id in ids)
+        {
+            await SetProfileFavorite(id, isFavorite);
+        }
+        return 0;
+    }
+
     /// <summary>
     /// Clone server profiles
     /// Creates copies of the specified server profiles with "-clone" appended to the remarks
@@ -162,6 +190,9 @@ public static class ConfigDbHandler
             var profileItem = JsonUtils.DeepCopy(item);
             profileItem.IndexId = string.Empty;
             profileItem.Remarks = $"{item.Remarks}-clone";
+            // SaeidN S28: a clone starts unstarred; starring it is a
+            // separate, explicit action (no duplicate favorites).
+            profileItem.IsFavorite = false;
 
             if (profileItem.ConfigType == EConfigType.Custom)
             {
@@ -1026,8 +1057,17 @@ public static class ConfigDbHandler
                 continue;
             }
 
-            if (lstKeep.Exists(i => CompareProfileItem(i, item, false)))
+            var twin = lstKeep.FirstOrDefault(i => CompareProfileItem(i, item, false));
+            if (twin != null)
             {
+                // SaeidN S28: if the duplicate being removed was starred
+                // and the kept twin was not, the star moves to the twin
+                // instead of vanishing with the duplicate.
+                if (item.IsFavorite && !twin.IsFavorite)
+                {
+                    twin.IsFavorite = true;
+                    await SetProfileFavorite(twin.IndexId, true);
+                }
                 lstRemove.Add(item);
             }
             else
@@ -1075,6 +1115,16 @@ public static class ConfigDbHandler
     public static async Task<int> AddServerCommon(ProfileItem profileItem, bool toFile = true)
     {
         profileItem.ConfigVersion = 4;
+
+        // SaeidN S28: a profile created while the virtual Favorites
+        // group is selected arrives with Subid = the synthetic group id.
+        // It has no subscription; starring it is what puts it in
+        // Favorites (and keeps it out of a non-existent group).
+        if (FavoritesLogic.IsFavoritesGroup(profileItem.Subid))
+        {
+            profileItem.Subid = string.Empty;
+            profileItem.IsFavorite = true;
+        }
 
         if (profileItem.StreamSecurity.IsNotEmpty())
         {
@@ -2011,6 +2061,22 @@ public static class ConfigDbHandler
         {
             return -1;
         }
+        // SaeidN S28: Favorites is virtual, never a subscription to
+        // replace; a manual import while it is selected imports
+        // ungrouped and stars the new configs, so they land where the
+        // user is looking instead of in a non-existent group.
+        var importToFavorites = !isSub && FavoritesLogic.IsFavoritesGroup(subid);
+        if (isSub && FavoritesLogic.IsFavoritesGroup(subid))
+        {
+            return -1;
+        }
+        HashSet<string>? idsBeforeImport = null;
+        if (importToFavorites)
+        {
+            idsBeforeImport = (await ConfigDbQuery.ProfileItemIndexes(string.Empty) ?? [])
+                .ToHashSet();
+            subid = string.Empty;
+        }
         List<ProfileItem>? lstOriSub = null;
         ProfileItem? activeProfile = null;
         if (isSub && subid.IsNotEmpty())
@@ -2103,6 +2169,44 @@ public static class ConfigDbHandler
                 {
                     await StatisticsManager.Instance.CloneServerStatItem(existItem.IndexId, item.IndexId);
                 }
+            }
+        }
+
+        // SaeidN S28: favorites survive the update. The old starred
+        // profiles were just replaced (new IndexIds); carry each star
+        // to its replacement by identity matching within this
+        // subscription (FavoritesLogic.MatchCarryOver tiers). Manual
+        // (non-sub) profiles in the group keep their rows and stars, so
+        // only replaced sub profiles take part, as sources and targets.
+        if (counter > 0 && lstOriSub is { Count: > 0 })
+        {
+            var oldFavorites = lstOriSub.Where(item => item.IsSub && item.IsFavorite).ToList();
+            if (oldFavorites.Count > 0)
+            {
+                var candidates = (await ConfigDbQuery.ProfileItems(subid) ?? [])
+                    .Where(item => item.IsSub).ToList();
+                var carry = FavoritesLogic.MatchCarryOver(
+                    oldFavorites,
+                    candidates,
+                    (old, candidate) => CompareProfileItem(old, candidate, true),
+                    (old, candidate) => CompareProfileItem(old, candidate, false));
+                if (carry.Count > 0)
+                {
+                    await SetProfilesFavorite(carry.Select(item => item.IndexId), true);
+                    Logging.SaveLog(
+                        $"Favorites carry-over sub={subid} starred={oldFavorites.Count} carried={carry.Count}");
+                }
+            }
+        }
+
+        // SaeidN S28: manual import into Favorites stars the new configs.
+        if (importToFavorites && counter > 0 && idsBeforeImport != null)
+        {
+            var newIds = (await ConfigDbQuery.ProfileItemIndexes(string.Empty) ?? [])
+                .Where(id => !idsBeforeImport.Contains(id)).ToList();
+            if (newIds.Count > 0)
+            {
+                await SetProfilesFavorite(newIds, true);
             }
         }
 
@@ -2591,6 +2695,13 @@ public static class ConfigDbHandler
     /// <returns>0 if successful</returns>
     public static async Task<int> MoveToGroup(List<ProfileItem> lstProfile, string subid)
     {
+        // SaeidN S28: "Move to group > ★ Favorites" stars the configs;
+        // they stay in their own subscription (Favorites is a view, and
+        // writing the synthetic id as Subid would orphan them).
+        if (FavoritesLogic.IsFavoritesGroup(subid))
+        {
+            return await SetProfilesFavorite(lstProfile.Select(item => item.IndexId), true);
+        }
         foreach (var item in lstProfile)
         {
             item.Subid = subid;

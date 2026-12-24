@@ -298,6 +298,7 @@
                 </Button>
                 </StackPanel>
             </Grid>
+            <Grid>
             <DataGrid
                 x:Name="lstProfiles"
                 materialDesign:DataGridAssist.CellPadding="2,2"
@@ -332,6 +333,11 @@
                             Height="{StaticResource MenuItemHeight}"
                             Header="{x:Static resx:ResUI.menuSetDefaultServer}"
                             InputGestureText="Enter" />
+                        <!--  SaeidN S28: header flips Add/Remove on menu opening  -->
+                        <MenuItem
+                            x:Name="menuToggleFavorite"
+                            Height="{StaticResource MenuItemHeight}"
+                            Header="★ Add to Favorites" />
                         <MenuItem
                             x:Name="menuEditServer"
                             Height="{StaticResource MenuItemHeight}"
@@ -525,12 +531,73 @@
                     </Style>
                 </DataGrid.Resources>
                 <DataGrid.Columns>
+                    <!--  SaeidN S28: star toggle; the config stays in its own
+                          subscription, Favorites is a view over the flag  -->
+                    <DataGridTemplateColumn
+                        x:Name="colFavorite"
+                        Width="36"
+                        CanUserResize="False"
+                        CanUserSort="False"
+                        Header="★"
+                        IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button
+                                    Width="32"
+                                    Height="28"
+                                    MinWidth="0"
+                                    Padding="0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Toggle Favorite"
+                                    Background="Transparent"
+                                    BorderBrush="Transparent"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    Style="{x:Null}"
+                                    Click="FavoriteStar_Click"
+                                    PreviewMouseDoubleClick="FavoriteStar_PreviewMouseDoubleClick"
+                                    ToolTip="Add to Favorites / Remove from Favorites">
+                                    <TextBlock FontSize="16">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Text" Value="☆" />
+                                                <Setter Property="Opacity" Value="0.45" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                        <Setter Property="Text" Value="★" />
+                                                        <Setter Property="Foreground" Value="#F59E0B" />
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Button>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <!--  SaeidN S28: ⚠ marks Decoy222 configs (cannot connect on Windows)  -->
                     <base:MyDGTextColumn
-                        Width="80"
-                        Binding="{Binding ConfigType}"
+                        Width="92"
+                        Binding="{Binding ConfigTypeDisplay}"
                         ExName="ConfigType"
-                        ElementStyle="{StaticResource ActiveBoldTextBlock}"
-                        Header="{x:Static resx:ResUI.LvServiceType}" />
+                        Header="{x:Static resx:ResUI.LvServiceType}">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="ToolTip" Value="{Binding DecoyToolTip}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsDecoy222}" Value="True">
+                                        <Setter Property="Foreground" Value="#D97706" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </base:MyDGTextColumn>
                     <base:MyDGTextColumn
                         Width="150"
                         Binding="{Binding Remarks}"
@@ -650,6 +717,19 @@
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
+            <!--  SaeidN S28: Favorites empty state (visibility bound in code-behind)  -->
+            <TextBlock
+                x:Name="txtFavoritesEmpty"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                FontSize="14"
+                IsHitTestVisible="False"
+                Opacity="0.6"
+                Text="No favorites yet — click ☆ beside a config in any group to add it here."
+                TextAlignment="Center"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+            </Grid>
         </DockPanel>
     </Grid>
 </reactiveui:ReactiveUserControl>
