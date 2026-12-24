@@ -2424,6 +2424,75 @@ public static class ConfigDbHandler
         return 0;
     }
 
+    // SaeidN S26: show/hide a category in the top group selector.
+    // Writes Hidden only; subscriptions, order and assignments are
+    // untouched, and an active config in a hidden category keeps
+    // working (nothing about running/selecting it changes).
+    public static async Task<CategoryOpResult> SetSubCategoryHidden(string id, bool hidden)
+    {
+        await EnsureSubCategoriesSeeded();
+        var changed = await SQLiteHelper.Instance.ExecuteAsync(
+            "update SubCategoryItem set Hidden = ? where Id = ?", hidden ? 1 : 0, id);
+        return changed > 0
+            ? CategoryOpResult.Success()
+            : CategoryOpResult.Fail("Category not found.");
+    }
+
+    // SaeidN S26: reorder categories. Persists Sort only (10, 20, ... in
+    // the new display order), so the order travels in guiNDB.db through
+    // backup/restore and a subscription update never touches it.
+    // Uncategorized is synthetic and always last. Returns false when the
+    // move changes nothing (already at the edge / unknown id).
+    public static async Task<bool> MoveSubCategory(string id, EMove move)
+    {
+        var categories = await ConfigDbQuery.SubCategories();
+        var before = categories.ToDictionary(t => t.Id, t => t.Sort);
+        var moved = SubCategoryLogic.MovedCategories(categories, id, move);
+        if (moved == null)
+        {
+            return false;
+        }
+        foreach (var category in moved.Where(t => before[t.Id] != t.Sort))
+        {
+            await SQLiteHelper.Instance.ExecuteAsync(
+                "update SubCategoryItem set Sort = ? where Id = ?", category.Sort, category.Id);
+        }
+        return true;
+    }
+
+    // SaeidN S26: reorder one subscription within its own category.
+    // Persists SubItem.Sort only (renumbered 10, 20, ... over the whole
+    // flat list, other categories keep their relative order), so the
+    // order survives backup/restore (guiNDB.db) and subscription updates
+    // (the updater never writes Sort). Returns false on a no-op move.
+    public static async Task<bool> MoveSubWithinCategory(string subId, EMove move)
+    {
+        var subs = await ConfigDbQuery.SubItems() ?? [];
+        var categories = await ConfigDbQuery.SubCategories();
+        var before = subs.ToDictionary(t => t.Id, t => t.Sort);
+        var moved = SubCategoryLogic.MovedSubsWithinCategory(subs, categories, subId, move);
+        if (moved == null)
+        {
+            return false;
+        }
+        await SaveSubSorts(moved.Where(t => before[t.Id] != t.Sort));
+        return true;
+    }
+
+    /// <summary>
+    /// Persist subscription order: writes Sort only, never any other
+    /// field, so a stale row object cannot wipe category, pin or
+    /// update-health state (the Avalonia drag-drop path uses this too).
+    /// </summary>
+    public static async Task SaveSubSorts(IEnumerable<SubItem> subs)
+    {
+        foreach (var sub in subs.Where(t => t.Id.IsNotEmpty()))
+        {
+            await SQLiteHelper.Instance.ExecuteAsync(
+                "update SubItem set Sort = ? where Id = ?", sub.Sort, sub.Id);
+        }
+    }
+
     #endregion Sub categories
 
     /// <summary>

@@ -103,4 +103,106 @@ public class SubCategoryLogicTests
         await unknown.CategoryName.Should().BeEqualTo(SubCategoryLogic.UncategorizedName);
         await unknown.CategorySort.Should().BeEqualTo(SubCategoryLogic.UncategorizedSort);
     }
+
+    // SaeidN S26: reordering categories and subscriptions.
+    [Test]
+    public async Task MovedCategories_UpDownTopBottomRenumbersAndEdgesAreNoOps()
+    {
+        // Fresh rows per call: a move renumbers the Sort values it got.
+        static SubCategoryItem[] Categories() =>
+            [Cat("a", "Alpha", 10), Cat("b", "Beta", 20), Cat("c", "Gamma", 20)];
+
+        // Duplicate Sort (b/c both 20) still moves deterministically.
+        var up = SubCategoryLogic.MovedCategories(Categories(), "c", EMove.Up);
+        await string.Join(",", up!.Select(t => $"{t.Id}:{t.Sort}")).Should().BeEqualTo("a:10,c:20,b:30");
+
+        var top = SubCategoryLogic.MovedCategories(Categories(), "c", EMove.Top);
+        await string.Join(",", top!.Select(t => t.Id)).Should().BeEqualTo("c,a,b");
+
+        var bottom = SubCategoryLogic.MovedCategories(Categories(), "a", EMove.Bottom);
+        await string.Join(",", bottom!.Select(t => t.Id)).Should().BeEqualTo("b,c,a");
+
+        // Edges and unknown ids change nothing.
+        await (SubCategoryLogic.MovedCategories(Categories(), "a", EMove.Up) == null).Should().BeTrue();
+        await (SubCategoryLogic.MovedCategories(Categories(), "c", EMove.Down) == null).Should().BeTrue();
+        await (SubCategoryLogic.MovedCategories(Categories(), "nope", EMove.Up) == null).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task MovedSubsWithinCategory_OnlySwapsInsideOwnCategory()
+    {
+        var categories = new[] { Cat("a", "Alpha", 10), Cat("b", "Beta", 20) };
+        // Interleaved flat order; a2 moving up must swap with a1, not b1.
+        var subs = new[]
+        {
+            Sub("a1", "a-one", "a", 10),
+            Sub("b1", "b-one", "b", 20),
+            Sub("a2", "a-two", "a", 30),
+            Sub("a3", "a-three", "a", 30),
+            Sub("u1", "loose", null, 40),
+            Sub("u2", "stale", "gone", 50),
+        };
+
+        var up = SubCategoryLogic.MovedSubsWithinCategory(subs, categories, "a2", EMove.Up);
+        await string.Join(",", up!.Where(t => t.CategoryId == "a").Select(t => t.Id))
+            .Should().BeEqualTo("a2,a1,a3");
+        // Other category untouched, Sort renumbered 10,20,... flat.
+        await string.Join(",", up!.Select(t => t.Sort)).Should().BeEqualTo("10,20,30,40,50,60");
+
+        var bottom = SubCategoryLogic.MovedSubsWithinCategory(subs, categories, "a1", EMove.Bottom);
+        await string.Join(",", bottom!.Where(t => t.CategoryId == "a").Select(t => t.Id))
+            .Should().BeEqualTo("a2,a3,a1");
+
+        var top = SubCategoryLogic.MovedSubsWithinCategory(subs, categories, "a3", EMove.Top);
+        await string.Join(",", top!.Where(t => t.CategoryId == "a").Select(t => t.Id))
+            .Should().BeEqualTo("a3,a1,a2");
+
+        // Uncategorized bucket includes stale unknown CategoryIds.
+        var looseUp = SubCategoryLogic.MovedSubsWithinCategory(subs, categories, "u2", EMove.Up);
+        await string.Join(",", looseUp!.Where(t => t.Id.StartsWith('u')).Select(t => t.Id))
+            .Should().BeEqualTo("u2,u1");
+
+        // First in its category cannot move up even though other rows
+        // sit above it in the flat list; likewise last cannot move down.
+        await (SubCategoryLogic.MovedSubsWithinCategory(subs, categories, "b1", EMove.Up) == null)
+            .Should().BeTrue();
+        await (SubCategoryLogic.MovedSubsWithinCategory(subs, categories, "a3", EMove.Down) == null)
+            .Should().BeTrue();
+        await (SubCategoryLogic.MovedSubsWithinCategory(subs, categories, "nope", EMove.Up) == null)
+            .Should().BeTrue();
+    }
+
+    // SaeidN S26: hidden categories leave the top selector only.
+    [Test]
+    public async Task HiddenCategory_TopSelectorVisibilityKeepsSelectedGroup()
+    {
+        var hidden = Cat("h", "Suspended CF Subs", 40);
+        hidden.Hidden = true;
+        var categories = new[] { Cat("a", "Alpha", 10), hidden };
+        var subs = new[]
+        {
+            Sub("1", "shown", "a"),
+            Sub("2", "hidden-one", "h"),
+            Sub("3", "loose", null),
+            new SubItem { Id = string.Empty, Remarks = "All" },
+        };
+        SubCategoryLogic.FillDisplay(subs, categories);
+
+        await subs[0].CategoryHidden.Should().BeFalse();
+        await subs[1].CategoryHidden.Should().BeTrue();
+        await subs[2].CategoryHidden.Should().BeFalse();
+        await subs[3].CategoryHidden.Should().BeFalse();
+
+        // Hidden sub is out of the top selector, unless it is the
+        // currently selected group (closed box must keep showing it).
+        await SubCategoryLogic.IsVisibleInTopSelector(subs[1], "1").Should().BeFalse();
+        await SubCategoryLogic.IsVisibleInTopSelector(subs[1], "2").Should().BeTrue();
+        await SubCategoryLogic.IsVisibleInTopSelector(subs[0], null).Should().BeTrue();
+        await SubCategoryLogic.IsVisibleInTopSelector(subs[3], null).Should().BeTrue();
+
+        // Grouped settings sections still include the hidden category.
+        var sections = SubCategoryLogic.GroupSections(subs, categories);
+        await string.Join(",", sections.Select(t => $"{t.Name}:{t.Count}"))
+            .Should().BeEqualTo("Alpha:1,Suspended CF Subs:1,Uncategorized:1");
+    }
 }

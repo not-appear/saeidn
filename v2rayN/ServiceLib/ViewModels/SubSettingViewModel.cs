@@ -176,6 +176,13 @@ public partial class SubSettingViewModel : MyReactiveObject
         IsModified = true;
     }
 
+    // SaeidN S26: move within the subscription's own category. The old
+    // flat-list move swapped with whatever row was next in Sort order,
+    // which under the grouped list could be another category's sub — an
+    // invisible no-op in the section. Now Up/Down swap with the previous
+    // / next sub of the same category (Uncategorized included), Top /
+    // Bottom go to that category's ends, and the grouped settings list
+    // and main dropdown both show the result. The selection follows.
     public async Task MoveSub(EMove eMove)
     {
         if (SelectedSource is null || SelectedSource.Id.IsNullOrEmpty())
@@ -183,32 +190,20 @@ public partial class SubSettingViewModel : MyReactiveObject
             NoticeManager.Instance.Enqueue(ResUI.PleaseSelectServer);
             return;
         }
-        var index = SubItems.IndexOf(SelectedSource);
-        if (index < 0)
+        var selectedId = SelectedSource.Id;
+        if (!await ConfigDbHandler.MoveSubWithinCategory(selectedId, eMove))
         {
             return;
         }
-        var targetIndex = eMove switch
-        {
-            EMove.Top => 0,
-            EMove.Up => index - 1,
-            EMove.Down => index + 1,
-            EMove.Bottom => SubItems.Count - 1,
-            _ => index,
-        };
-        if (targetIndex == index || targetIndex < 0 || targetIndex >= SubItems.Count)
-        {
-            return;
-        }
-        var item = SubItems[index];
-        SubItems.RemoveAt(index);
-        SubItems.Insert(targetIndex, item);
-        SelectedSource = item;
-        await SaveSortAsync();
+        IsModified = true;
+        await RefreshSubItems();
+        SelectedSource = SubItems.FirstOrDefault(t => t.Id == selectedId) ?? SelectedSource;
     }
 
     /// <summary>
-    /// Persist the current row order of SubItems as sort values.
+    /// Persist the current row order of SubItems as sort values
+    /// (Avalonia drag-drop). SaeidN S26: writes Sort only, so a stale
+    /// row cannot wipe category/pin/health state via AddSubItem.
     /// </summary>
     public async Task SaveSortAsync()
     {
@@ -217,10 +212,9 @@ public partial class SubSettingViewModel : MyReactiveObject
         {
             for (var i = 0; i < SubItems.Count; i++)
             {
-                var item = SubItems[i];
-                item.Sort = (i + 1) * 10;
-                await ConfigDbHandler.AddSubItem(item);
+                SubItems[i].Sort = (i + 1) * 10;
             }
+            await ConfigDbHandler.SaveSubSorts(SubItems);
             IsModified = true;
         }
         catch (Exception ex)

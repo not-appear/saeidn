@@ -3,6 +3,8 @@ namespace ServiceLib.ViewModels;
 // SaeidN S25: manage subscription categories — create, rename, delete.
 // Deleting a category leaves its subscriptions uncategorized, it never
 // deletes subscriptions. English labels (Saeid keeps apps in English).
+// S26: move up/down (to top/bottom) reorders the categories everywhere;
+// Uncategorized is not listed here and always stays last.
 public partial class SubCategoriesViewModel : MyReactiveObject
 {
     public Interaction<string, bool> ShowYesNoInteraction { get; } = new();
@@ -11,7 +13,12 @@ public partial class SubCategoriesViewModel : MyReactiveObject
     {
         public required SubCategoryItem Category { get; init; }
         public int Count { get; init; }
-        public string Display => $"{Category.Name} ({Count})";
+        public string Display => Category.Hidden
+            ? $"{Category.Name} ({Count}) — hidden"
+            : $"{Category.Name} ({Count})";
+
+        // SaeidN S26: the Show toggle beside the category name.
+        public bool IsShown => !Category.Hidden;
     }
 
     public BulkObservableCollection<CategoryRow> Rows { get; } = [];
@@ -28,6 +35,11 @@ public partial class SubCategoriesViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> AddCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> RenameCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> DeleteCmd { get; }
+    // SaeidN S26: reorder the selected category.
+    public ReactiveCommand<RxVoid, RxVoid> MoveTopCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveUpCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveDownCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> MoveBottomCmd { get; }
 
     public bool IsModified { get; set; }
 
@@ -82,8 +94,51 @@ public partial class SubCategoriesViewModel : MyReactiveObject
                 NameText = string.Empty;
             }
         });
+        MoveTopCmd = ReactiveCommand.CreateFromTask(async () => await MoveAsync(EMove.Top));
+        MoveUpCmd = ReactiveCommand.CreateFromTask(async () => await MoveAsync(EMove.Up));
+        MoveDownCmd = ReactiveCommand.CreateFromTask(async () => await MoveAsync(EMove.Down));
+        MoveBottomCmd = ReactiveCommand.CreateFromTask(async () => await MoveAsync(EMove.Bottom));
 
         _ = RefreshAsync();
+    }
+
+    // SaeidN S26: Show toggle beside the category name. Hidden only
+    // removes the category's subs from the main window's top group
+    // selector; they stay here and in subscription settings.
+    public async Task SetShownAsync(CategoryRow? row, bool shown)
+    {
+        if (row == null || row.IsShown == shown)
+        {
+            return;
+        }
+        var result = await ConfigDbHandler.SetSubCategoryHidden(row.Category.Id, !shown);
+        if (!result.Ok)
+        {
+            ErrorText = result.Error ?? "Operation failed.";
+            await RefreshAsync(row.Category.Id);
+            return;
+        }
+        ErrorText = string.Empty;
+        IsModified = true;
+        await RefreshAsync(row.Category.Id);
+    }
+
+    // SaeidN S26: persist the new category order and keep the moved
+    // category selected, so repeated Move up/down clicks walk it along.
+    private async Task MoveAsync(EMove move)
+    {
+        if (SelectedRow == null)
+        {
+            ErrorText = "Select a category first.";
+            return;
+        }
+        var id = SelectedRow.Category.Id;
+        if (await ConfigDbHandler.MoveSubCategory(id, move))
+        {
+            ErrorText = string.Empty;
+            IsModified = true;
+            await RefreshAsync(id);
+        }
     }
 
     private async Task ApplyResult(CategoryOpResult result, string? selectId)
