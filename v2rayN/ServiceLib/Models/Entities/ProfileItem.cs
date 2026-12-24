@@ -196,6 +196,17 @@ public class ProfileItem
     public int ConfigVersion { get; set; }
     public string Subid { get; set; }
     public bool IsSub { get; set; } = true;
+
+    // SaeidN S28: starred config, shown in the virtual "★ Favorites"
+    // group (FavoritesLogic) without leaving its subscription. Stored
+    // as ProfileItem.IsFavorite INTEGER (1/0) in guiNDB.db, so the
+    // backup zip carries it and a phone<->PC converter carries favorites
+    // by copying this one column per profile. CreateTable adds the
+    // column (default 0) to a pre-S28 database. Owned by the star
+    // toggle / subscription-update carry-over only: AddServer's
+    // edit/save round-trip deliberately does not copy it, so editing a
+    // config never un-stars it.
+    public bool IsFavorite { get; set; }
     public int? PreSocksPort { get; set; }
     public bool DisplayLog { get; set; } = true;
     public string Remarks { get; set; }

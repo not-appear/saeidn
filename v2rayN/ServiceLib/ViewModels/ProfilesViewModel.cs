@@ -74,8 +74,20 @@ public partial class ProfilesViewModel : MyReactiveObject
     [Reactive]
     public partial SubItem SelectedSub { get; set; }
 
-    // SaeidN: the synthetic "All" group cannot be pinned.
-    public bool CanPinSelectedSub => SelectedSub?.Id.IsNotEmpty() == true;
+    // SaeidN: the synthetic "All" group cannot be pinned; neither can
+    // the synthetic Favorites group (S28) — it is already at the top.
+    public bool CanPinSelectedSub => SelectedSub?.Id.IsNotEmpty() == true
+                                     && !FavoritesLogic.IsFavoritesGroup(SelectedSub.Id);
+
+    // SaeidN S28: Favorites (and "All") are not subscriptions, so
+    // edit/delete subscription do not apply while they are selected.
+    public bool CanEditSelectedSub => SelectedSub?.Id.IsNotEmpty() == true
+                                      && !FavoritesLogic.IsFavoritesGroup(SelectedSub.Id);
+
+    // SaeidN S28: empty-state hint over the grid, only in Favorites
+    // with nothing starred (and no search filter hiding rows).
+    [Reactive]
+    public partial bool ShowFavoritesEmpty { get; set; }
 
     // SaeidN S20: config count beside the closed subscription box.
     // Bound from code-behind (OneWayBind): the views' DataContext is
@@ -168,6 +180,8 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     // SaeidN: select a group from the pinned chips; pin/unpin a group.
     public ReactiveCommand<SubItem, RxVoid> SelectSubCmd { get; }
+    // SaeidN S28: star/unstar the selected config(s).
+    public ReactiveCommand<RxVoid, RxVoid> ToggleFavoriteCmd { get; }
     public ReactiveCommand<SubItem, RxVoid> TogglePinSubCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> TogglePinSelectedSubCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> StopSpeedtestCmd { get; }
@@ -192,6 +206,7 @@ public partial class ProfilesViewModel : MyReactiveObject
             {
                 this.RaisePropertyChanged(nameof(SelectedSubGroup));
                 this.RaisePropertyChanged(nameof(CanPinSelectedSub));
+                this.RaisePropertyChanged(nameof(CanEditSelectedSub));
                 this.RaisePropertyChanged(nameof(SelectedSubCountText));
                 RefreshPinnedActive();
             });
@@ -349,7 +364,12 @@ public partial class ProfilesViewModel : MyReactiveObject
         TogglePinSelectedSubCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await TogglePinSubAsync(SelectedSub);
-        }, this.WhenAnyValue(x => x.SelectedSub, sub => sub?.Id.IsNotEmpty() == true));
+        }, this.WhenAnyValue(x => x.SelectedSub,
+            sub => sub?.Id.IsNotEmpty() == true && !FavoritesLogic.IsFavoritesGroup(sub.Id)));
+        ToggleFavoriteCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            await ToggleFavoriteSelectedAsync();
+        }, canEditRemove);
         StopSpeedtestCmd = ReactiveCommand.Create(() => ServerSpeedtestStop(),
             this.WhenAnyValue(x => x.IsSpeedTesting));
 
@@ -468,7 +488,9 @@ public partial class ProfilesViewModel : MyReactiveObject
     // SaeidN S26: pinned chips sit in the top bar too, so a hidden
     // category's subs leave the chips as well (still in settings).
     public static List<SubItem> PinnedSubs(IEnumerable<SubItem> subItems)
-        => subItems.Where(t => t.Pinned && t.Id.IsNotEmpty() && !t.CategoryHidden).ToList();
+        => subItems.Where(t => t.Pinned && t.Id.IsNotEmpty()
+                               && !FavoritesLogic.IsFavoritesGroup(t.Id)
+                               && !t.CategoryHidden).ToList();
 
     // SaeidN S12: highlight the pinned chip of the selected group.
     private void RefreshPinnedActive()
@@ -489,7 +511,7 @@ public partial class ProfilesViewModel : MyReactiveObject
     // RefreshSubscriptions).
     public async Task AssignSubCategoryAsync(SubItem? sub, string? categoryId)
     {
-        if (sub == null || sub.Id.IsNullOrEmpty())
+        if (sub == null || sub.Id.IsNullOrEmpty() || FavoritesLogic.IsFavoritesGroup(sub.Id))
         {
             return;
         }
@@ -515,7 +537,7 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     private async Task TogglePinSubAsync(SubItem? sub)
     {
-        if (sub == null || sub.Id.IsNullOrEmpty())
+        if (sub == null || sub.Id.IsNullOrEmpty() || FavoritesLogic.IsFavoritesGroup(sub.Id))
         {
             return;
         }
@@ -534,6 +556,72 @@ public partial class ProfilesViewModel : MyReactiveObject
         PinnedSubItems.ReplaceRange(PinnedSubs(SubItems));
         RefreshPinnedActive();
         this.RaisePropertyChanged(nameof(SelectedSub));
+    }
+
+    // SaeidN S28: star button on a row. The config stays in its own
+    // subscription; Favorites is only a view over the flag. Unstarring
+    // while looking at Favorites removes the row from this view (the
+    // config itself is untouched in its home group).
+    public async Task ToggleFavoriteAsync(ProfileItemModel? row)
+    {
+        if (row == null || row.IndexId.IsNullOrEmpty())
+        {
+            return;
+        }
+        await SetFavoriteAsync([row], !row.IsFavorite);
+    }
+
+    // Context menu: star every selected config, or unstar them all when
+    // every selected config is already starred.
+    public async Task ToggleFavoriteSelectedAsync()
+    {
+        var selected = SelectedProfiles is { Count: > 0 }
+            ? SelectedProfiles
+            : new List<ProfileItemModel> { SelectedProfile };
+        var rows = selected
+            .Where(t => t != null && t.IndexId.IsNotEmpty())
+            .Distinct()
+            .ToList();
+        if (rows.Count == 0)
+        {
+            return;
+        }
+        await SetFavoriteAsync(rows, rows.Any(t => !t.IsFavorite));
+    }
+
+    private async Task SetFavoriteAsync(List<ProfileItemModel> rows, bool isFavorite)
+    {
+        if (await ConfigDbHandler.SetProfilesFavorite(rows.Select(t => t.IndexId), isFavorite) != 0)
+        {
+            NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return;
+        }
+        foreach (var row in rows)
+        {
+            row.IsFavorite = isFavorite;
+        }
+        if (!isFavorite && FavoritesLogic.IsFavoritesGroup(_config.SubIndexId))
+        {
+            foreach (var row in rows)
+            {
+                ProfileItems.Remove(row);
+                _profileByIndexId.Remove(row.IndexId);
+            }
+            if (SelectedProfile == null || rows.Contains(SelectedProfile))
+            {
+                SelectedProfile = ProfileItems.FirstOrDefault() ?? new ProfileItemModel();
+            }
+        }
+        UpdateFavoritesEmptyState();
+        // Keep the ★ Favorites count (dropdown + top box) current.
+        await RefreshServerCountsAsync();
+    }
+
+    private void UpdateFavoritesEmptyState()
+    {
+        ShowFavoritesEmpty = FavoritesLogic.IsFavoritesGroup(_config.SubIndexId)
+                             && ProfileItems.Count == 0
+                             && _serverFilter.IsNullOrEmpty();
     }
 
     private async Task ServerFilterChanged()
@@ -597,6 +685,10 @@ public partial class ProfilesViewModel : MyReactiveObject
                     selected ??= indexId.IsNotEmpty() ? _profileByIndexId.GetValueOrDefault(indexId) : null;
                     SelectedProfile = selected ?? lstModel.First();
                 }
+                // SaeidN S28: Favorites empty-state hint follows the swap.
+                ShowFavoritesEmpty = FavoritesLogic.IsFavoritesGroup(subId)
+                                     && ProfileItems.Count == 0
+                                     && filter.IsNullOrEmpty();
                 return RxVoid.Default;
             })
             .SubscribeOn(RxSchedulers.MainThreadScheduler)
@@ -677,9 +769,15 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await RefreshSubscriptions();
         }
-        // The active config's own group; the synthetic "All" group (first,
-        // empty id) when it has no sub or its sub is gone.
-        var target = (active.Subid.IsNotEmpty()
+        // SaeidN S28: already in Favorites and the active config is
+        // starred — stay in Favorites instead of jumping to its home
+        // subscription. Otherwise the active config's own group; the
+        // synthetic "All" group (first, empty id) when it has no sub or
+        // its sub is gone.
+        var target = (FavoritesLogic.IsFavoritesGroup(_config.SubIndexId) && active.IsFavorite
+                          ? SubItems.FirstOrDefault(t => FavoritesLogic.IsFavoritesGroup(t.Id))
+                          : null)
+                     ?? (active.Subid.IsNotEmpty()
                           ? SubItems.FirstOrDefault(t => t.Id == active.Subid)
                           : null)
                       ?? SubItems.FirstOrDefault();
@@ -732,6 +830,9 @@ public partial class ProfilesViewModel : MyReactiveObject
     public async Task RefreshSubscriptions()
     {
         var subItems = await ConfigDbQuery.SubItems();
+        // SaeidN S28: "All", then the virtual "★ Favorites", then the
+        // subscriptions grouped by category.
+        subItems.Insert(0, FavoritesLogic.CreateGroupItem());
         subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
 
         // SaeidN: per-group server counts for the group selector dropdown.
@@ -803,6 +904,13 @@ public partial class ProfilesViewModel : MyReactiveObject
                 StreamSecurity = t.StreamSecurity,
                 Subid = t.Subid,
                 SubRemarks = t.SubRemarks,
+                IsFavorite = t.IsFavorite,
+                DialMode = t.DialMode,
+                // SaeidN S28: Decoy222 badge; Custom configs carry the
+                // dialMode inside their file, not the DialMode field.
+                IsDecoy222 = Decoy222Logic.IsDecoy222DialMode(t.DialMode)
+                             || (t.ConfigType is EConfigType.Custom or EConfigType.Outbound
+                                 && Decoy222Logic.CustomConfigUsesDecoy222(t.Address)),
                 IsActive = t.IndexId == indexId,
                 Sort = t33?.Sort ?? 0,
                 Delay = t33?.Delay ?? 0,
@@ -1004,6 +1112,19 @@ public partial class ProfilesViewModel : MyReactiveObject
             return;
         }
 
+        // SaeidN S28: Decoy222 guard — refuse before changing the
+        // default or reloading, so a running core keeps running and no
+        // core is started with a config Xray will refuse on Windows.
+        // (A group containing a Decoy222 child is caught in Reload,
+        // where the generated config is known.)
+        if (Decoy222Logic.IsUnsupportedHere(item))
+        {
+            NoticeManager.Instance.SendMessageAndEnqueue(
+                Decoy222Logic.UnsupportedMessage(item.Remarks));
+            Logging.SaveLog($"Decoy222 guard: connect refused for {item.Remarks} ({item.IndexId})");
+            return;
+        }
+
         if (await ConfigTextHandler.SetDefaultServerIndex(indexId) == 0)
         {
             await RefreshServers();
@@ -1133,7 +1254,9 @@ public partial class ProfilesViewModel : MyReactiveObject
                 profile.IndexId,
                 delay,
                 score,
-                protectedIds.Contains(profile.IndexId) || profile.ConfigType.IsComplexType());
+                // SaeidN S28: starred configs are never pruned by Keep Best.
+                protectedIds.Contains(profile.IndexId) || profile.ConfigType.IsComplexType()
+                || profile.IsFavorite);
         }).ToList();
 
         var result = LargeListLogic.KeepTop(candidates, keepCount);

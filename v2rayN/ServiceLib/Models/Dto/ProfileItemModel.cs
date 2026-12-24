@@ -6,6 +6,11 @@ public partial class ProfileItemModel : ReactiveObject
     // active marker updates the grid row without a full list refresh.
     [Reactive]
     public partial bool IsActive { get; set; }
+
+    // SaeidN S28: starred (Favorites). Reactive so the star button
+    // flips in place without a list refresh.
+    [Reactive]
+    public partial bool IsFavorite { get; set; }
     public string IndexId { get; set; }
     public EConfigType ConfigType { get; set; }
     public string Remarks { get; set; }
@@ -15,6 +20,16 @@ public partial class ProfileItemModel : ReactiveObject
     public string StreamSecurity { get; set; }
     public string Subid { get; set; }
     public string SubRemarks { get; set; }
+    public string DialMode { get; set; }
+
+    // SaeidN S28: Decoy222 (SNI spoofing) — badge in the list, cannot
+    // connect on Windows (Decoy222Logic). Filled from DialMode and, for
+    // Custom configs, from the config file content.
+    public bool IsDecoy222 { get; set; }
+
+    public string ConfigTypeDisplay => IsDecoy222 ? $"{ConfigType} ⚠" : ConfigType.ToString();
+
+    public string? DecoyToolTip => IsDecoy222 ? Decoy222Logic.BadgeToolTip : null;
     public int Sort { get; set; }
 
     [Reactive]

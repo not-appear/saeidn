@@ -124,6 +124,21 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
     {
         ct.ThrowIfCancellationRequested();
         var lstSelected = await GetClearItem(actionType, selecteds);
+        // SaeidN S28: Decoy222 configs cannot start a core on Windows;
+        // report them as unsupported at once instead of launching a
+        // core Xray refuses (which read as a hang / -1). Delay -1 is
+        // persisted so sorting and smart select treat them as failed.
+        var lstDecoy = lstSelected.Where(it => Decoy222Logic.IsUnsupportedHere(it.Profile)).ToList();
+        if (lstDecoy.Count > 0)
+        {
+            lstSelected = lstSelected.Except(lstDecoy).ToList();
+            foreach (var it in lstDecoy)
+            {
+                ProfileExManager.Instance.SetTestDelay(it.IndexId, -1);
+            }
+            await SetTestResultAsync(lstDecoy, actionType, Decoy222Logic.UnsupportedTestText)
+                .ConfigureAwait(false);
+        }
         var completedIds = new ConcurrentDictionary<string, byte>();
         // PattN: what needs an Aether core leaves the batch, and is tested one at a time after the rest (design 2.12.1)
         List<ServerTestItem> lstAether = [];
