@@ -91,7 +91,11 @@
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="{x:Type GroupItem}">
-                                                <Expander IsExpanded="True">
+                                                <!--  SaeidN S26: persisted collapse state  -->
+                                                <Expander
+                                                    Collapsed="CategoryExpander_Collapsed"
+                                                    Expanded="CategoryExpander_Expanded"
+                                                    IsExpanded="{Binding Items[0].CategoryExpanded, Mode=TwoWay}">
                                                     <Expander.Header>
                                                         <StackPanel Orientation="Horizontal">
                                                             <TextBlock FontWeight="Bold" Text="{Binding Name}" />

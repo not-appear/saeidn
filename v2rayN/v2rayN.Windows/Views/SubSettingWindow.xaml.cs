@@ -142,4 +142,23 @@ public partial class SubSettingWindow
             Close();
         }
     }
+    // SaeidN S26: persisted category collapse (see SubCategoryExpander);
+    // IsModified makes the main window reload with the new state.
+    private void CategoryExpander_Expanded(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (ViewModel != null)
+        {
+            ViewModel.IsModified = true;
+        }
+        SubCategoryExpander.OnExpanded(sender, e);
+    }
+
+    private void CategoryExpander_Collapsed(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (ViewModel != null)
+        {
+            ViewModel.IsModified = true;
+        }
+        SubCategoryExpander.OnCollapsed(sender, e);
+    }
 }
