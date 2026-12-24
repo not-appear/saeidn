@@ -154,4 +154,11 @@ public partial class ProfilesSelectWindow
     }
 
     #endregion Event
+
+    // SaeidN S26: persisted category collapse (see SubCategoryExpander).
+    private void CategoryExpander_Expanded(object sender, System.Windows.RoutedEventArgs e)
+        => SubCategoryExpander.OnExpanded(sender, e);
+
+    private void CategoryExpander_Collapsed(object sender, System.Windows.RoutedEventArgs e)
+        => SubCategoryExpander.OnCollapsed(sender, e);
 }

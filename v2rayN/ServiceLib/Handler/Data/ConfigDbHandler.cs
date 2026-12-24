@@ -2431,11 +2431,43 @@ public static class ConfigDbHandler
     public static async Task<CategoryOpResult> SetSubCategoryHidden(string id, bool hidden)
     {
         await EnsureSubCategoriesSeeded();
-        var changed = await SQLiteHelper.Instance.ExecuteAsync(
-            "update SubCategoryItem set Hidden = ? where Id = ?", hidden ? 1 : 0, id);
+        // SaeidN S26: hiding also collapses the section, so its subs
+        // stay folded in subscription settings too (expandable by
+        // hand there; showing the category again leaves it collapsed
+        // until he expands it).
+        var changed = hidden
+            ? await SQLiteHelper.Instance.ExecuteAsync(
+                "update SubCategoryItem set Hidden = 1, Collapsed = 1 where Id = ?", id)
+            : await SQLiteHelper.Instance.ExecuteAsync(
+                "update SubCategoryItem set Hidden = 0 where Id = ?", id);
         return changed > 0
             ? CategoryOpResult.Success()
             : CategoryOpResult.Fail("Category not found.");
+    }
+
+    // SaeidN S26: persist a category section's collapsed state,
+    // addressed by its (unique) display name because that is what a
+    // WPF group header knows. Uncategorized goes to the meta table;
+    // the synthetic "All" group (empty name) is never collapsed.
+    public static async Task<bool> SetSubCategoryCollapsedByName(string? name, bool collapsed)
+    {
+        if (name.IsNullOrEmpty())
+        {
+            return false;
+        }
+        await EnsureSubCategoriesSeeded();
+        if (string.Equals(name, SubCategoryLogic.UncategorizedName, StringComparison.OrdinalIgnoreCase))
+        {
+            await SQLiteHelper.Instance.ReplaceAsync(new SubCategoryMetaItem
+            {
+                Id = SubCategoryLogic.UncategorizedCollapsedMetaId,
+                Value = collapsed ? "1" : "0",
+            });
+            return true;
+        }
+        var changed = await SQLiteHelper.Instance.ExecuteAsync(
+            "update SubCategoryItem set Collapsed = ? where Name = ?", collapsed ? 1 : 0, name);
+        return changed > 0;
     }
 
     // SaeidN S26: reorder categories. Persists Sort only (10, 20, ... in

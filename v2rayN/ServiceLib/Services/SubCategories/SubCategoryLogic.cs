@@ -29,6 +29,11 @@ public static class SubCategoryLogic
 
     public const string SeededMetaId = "seeded";
 
+    // SaeidN S26: SubCategoryMetaItem row holding the uncategorized
+    // section's collapsed state ('1' = collapsed), since it has no
+    // SubCategoryItem row of its own.
+    public const string UncategorizedCollapsedMetaId = "uncategorized-collapsed";
+
     /// <summary>Trimmed name, or null when blank.</summary>
     public static string? NormalizeName(string? name)
     {
@@ -82,7 +87,8 @@ public static class SubCategoryLogic
     /// backup) read as uncategorized instead of breaking the list; the
     /// synthetic "All" entry (empty id) gets the empty, first section.
     /// </summary>
-    public static void FillDisplay(IEnumerable<SubItem> subs, IReadOnlyList<SubCategoryItem> categories)
+    public static void FillDisplay(IEnumerable<SubItem> subs, IReadOnlyList<SubCategoryItem> categories,
+        bool uncategorizedCollapsed = false)
     {
         var byId = categories
             .Where(t => t.Id.IsNotEmpty())
@@ -95,18 +101,21 @@ public static class SubCategoryLogic
                 sub.CategoryName = string.Empty;
                 sub.CategorySort = AllGroupSort;
                 sub.CategoryHidden = false;
+                sub.CategoryCollapsed = false;
             }
             else if (sub.CategoryId.IsNotEmpty() && byId.TryGetValue(sub.CategoryId!, out var category))
             {
                 sub.CategoryName = category.Name;
                 sub.CategorySort = category.Sort;
                 sub.CategoryHidden = category.Hidden;
+                sub.CategoryCollapsed = category.Collapsed;
             }
             else
             {
                 sub.CategoryName = UncategorizedName;
                 sub.CategorySort = UncategorizedSort;
                 sub.CategoryHidden = false;
+                sub.CategoryCollapsed = uncategorizedCollapsed;
             }
         }
     }

@@ -205,4 +205,31 @@ public class SubCategoryLogicTests
         await string.Join(",", sections.Select(t => $"{t.Name}:{t.Count}"))
             .Should().BeEqualTo("Alpha:1,Suspended CF Subs:1,Uncategorized:1");
     }
+
+    // SaeidN S26: persisted collapse state fills the group headers.
+    [Test]
+    public async Task Collapsed_FillsDisplayAndUncategorizedFlag()
+    {
+        var collapsed = Cat("c", "Gamma", 30);
+        collapsed.Collapsed = true;
+        var categories = new[] { Cat("a", "Alpha", 10), collapsed };
+        var subs = new[]
+        {
+            Sub("1", "open", "a"),
+            Sub("2", "folded", "c"),
+            Sub("3", "loose", null),
+            new SubItem { Id = string.Empty, Remarks = "All" },
+        };
+        SubCategoryLogic.FillDisplay(subs, categories, uncategorizedCollapsed: true);
+
+        await subs[0].CategoryExpanded.Should().BeTrue();
+        await subs[1].CategoryCollapsed.Should().BeTrue();
+        await subs[1].CategoryExpanded.Should().BeFalse();
+        await subs[2].CategoryCollapsed.Should().BeTrue();
+        await subs[3].CategoryExpanded.Should().BeTrue();
+
+        // The Expander's two-way binding flips the same flag.
+        subs[1].CategoryExpanded = true;
+        await subs[1].CategoryCollapsed.Should().BeFalse();
+    }
 }

@@ -369,4 +369,64 @@ public class SubCategoryDbTests
             }
         }
     }
+
+    // SaeidN S26: collapse persists by name (meta row for
+    // Uncategorized), and hiding a category collapses it too.
+    [Test]
+    public async Task Collapsed_PersistsAndHideCollapses()
+    {
+        TestDatabase.Initialize();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var name = $"Collapse-{suffix}";
+        var categoryId = (await ConfigDbHandler.CreateSubCategory(name)).Category!.Id;
+        try
+        {
+            await (await ConfigDbHandler.SetSubCategoryCollapsedByName(name, true)).Should().BeTrue();
+            var loaded = (await ConfigDbQuery.SubCategories()).First(t => t.Id == categoryId);
+            await loaded.Collapsed.Should().BeTrue();
+
+            await (await ConfigDbHandler.SetSubCategoryCollapsedByName(name, false)).Should().BeTrue();
+            loaded = (await ConfigDbQuery.SubCategories()).First(t => t.Id == categoryId);
+            await loaded.Collapsed.Should().BeFalse();
+
+            // Hiding collapses; showing again leaves it collapsed.
+            await (await ConfigDbHandler.SetSubCategoryHidden(categoryId, true)).Ok.Should().BeTrue();
+            loaded = (await ConfigDbQuery.SubCategories()).First(t => t.Id == categoryId);
+            await loaded.Hidden.Should().BeTrue();
+            await loaded.Collapsed.Should().BeTrue();
+            await (await ConfigDbHandler.SetSubCategoryHidden(categoryId, false)).Ok.Should().BeTrue();
+            loaded = (await ConfigDbQuery.SubCategories()).First(t => t.Id == categoryId);
+            await loaded.Hidden.Should().BeFalse();
+            await loaded.Collapsed.Should().BeTrue();
+
+            // Uncategorized collapse lives in the meta table and fills
+            // onto uncategorized subs; "All"/unknown names are no-ops.
+            await (await ConfigDbHandler.SetSubCategoryCollapsedByName(
+                SubCategoryLogic.UncategorizedName, true)).Should().BeTrue();
+            var loose = new SubItem
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Remarks = $"loose-{suffix}",
+                Url = "https://example.test/sub",
+            };
+            await SQLiteHelper.Instance.InsertAsync(loose);
+            try
+            {
+                var filled = (await ConfigDbQuery.SubItems())!.First(t => t.Id == loose.Id);
+                await filled.CategoryCollapsed.Should().BeTrue();
+            }
+            finally
+            {
+                await SQLiteHelper.Instance.DeleteAsync(loose);
+                await ConfigDbHandler.SetSubCategoryCollapsedByName(
+                    SubCategoryLogic.UncategorizedName, false);
+            }
+            await (await ConfigDbHandler.SetSubCategoryCollapsedByName("", true)).Should().BeFalse();
+            await (await ConfigDbHandler.SetSubCategoryCollapsedByName("no-such", true)).Should().BeFalse();
+        }
+        finally
+        {
+            await ConfigDbHandler.DeleteSubCategory(categoryId);
+        }
+    }
 }
