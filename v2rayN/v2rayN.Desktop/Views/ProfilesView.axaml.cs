@@ -69,6 +69,14 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             this.OneWayBind(ViewModel, vm => vm.CanPinSelectedSub, v => v.btnPinSub.IsEnabled).DisposeWith(disposables);
             // SaeidN S28: no edit-subscription in Favorites/"All".
             this.OneWayBind(ViewModel, vm => vm.CanEditSelectedSub, v => v.btnEditSub.IsEnabled).DisposeWith(disposables);
+            // SaeidN S29: star button beside the filter box (toggle into
+            // Favorites / back), its ☆/★ + count text, amber highlight
+            // while Favorites is selected.
+            this.BindCommand(ViewModel, vm => vm.ToggleFavoritesGroupCmd, v => v.btnFavorites).DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.FavoritesButtonText, v => v.txtFavoritesButton.Text).DisposeWith(disposables);
+            ViewModel.WhenAnyValue(x => x.IsFavoritesSelected)
+                .Subscribe(active => btnFavorites.Classes.Set("favoritesActive", active))
+                .DisposeWith(disposables);
             // SaeidN S12: Stop test button, visible only while testing
             this.BindCommand(ViewModel, vm => vm.StopSpeedtestCmd, v => v.btnStopSpeedtest).DisposeWith(disposables);
             ViewModel.WhenAnyValue(x => x.IsSpeedTesting)
