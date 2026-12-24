@@ -144,4 +144,42 @@ public class FavoritesLogicTests
         await carry.Count.Should().BeEqualTo(2);
         await carry.Contains(alreadyStarred).Should().BeFalse();
     }
+
+    // SaeidN S29: star button beside the filter box. Existing group ids
+    // as in the dropdown: "All" (null), Favorites, then subscriptions.
+    private static readonly string?[] GroupIds = [null, FavoritesLogic.GroupId, "sub-a", "sub-b"];
+
+    [Test]
+    public async Task Toggle_FromAnyGroupGoesToFavorites()
+    {
+        await FavoritesLogic.ResolveToggleTargetId("sub-a", null, false, GroupIds)
+            .Should().BeEqualTo(FavoritesLogic.GroupId);
+        await FavoritesLogic.ResolveToggleTargetId(null, null, false, GroupIds)
+            .Should().BeEqualTo(FavoritesLogic.GroupId);
+        await FavoritesLogic.ResolveToggleTargetId(string.Empty, "sub-b", true, GroupIds)
+            .Should().BeEqualTo(FavoritesLogic.GroupId);
+    }
+
+    [Test]
+    public async Task Toggle_FromFavoritesReturnsToPreviousGroup()
+    {
+        await FavoritesLogic.ResolveToggleTargetId(FavoritesLogic.GroupId, "sub-a", true, GroupIds)
+            .Should().BeEqualTo("sub-a");
+        // Previous group was "All" (null id, and the empty-id spelling).
+        await FavoritesLogic.ResolveToggleTargetId(FavoritesLogic.GroupId, null, true, GroupIds)
+            .Should().BeNull();
+        await FavoritesLogic.ResolveToggleTargetId(FavoritesLogic.GroupId, string.Empty, true, GroupIds)
+            .Should().BeEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task Toggle_FromFavoritesFallsBackToAll()
+    {
+        // No remembered group (app started in Favorites).
+        await FavoritesLogic.ResolveToggleTargetId(FavoritesLogic.GroupId, null, false, GroupIds)
+            .Should().BeNull();
+        // Remembered subscription deleted while in Favorites.
+        await FavoritesLogic.ResolveToggleTargetId(FavoritesLogic.GroupId, "gone", true, GroupIds)
+            .Should().BeNull();
+    }
 }

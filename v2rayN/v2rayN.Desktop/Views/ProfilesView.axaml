@@ -46,6 +46,12 @@
             <Setter Property="Foreground" Value="#F59E0B" />
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <!--  SaeidN S29: Favorites button highlighted while selected  -->
+        <Style Selector="Button.favoritesActive">
+            <Setter Property="Background" Value="#F59E0B" />
+            <Setter Property="Foreground" Value="Black" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
     </UserControl.Styles>
     <Grid>
         <DockPanel>
@@ -182,6 +188,19 @@
                         <Button.Content>
                             <PathIcon Data="{StaticResource SemiIconPlus}" />
                         </Button.Content>
+                    </Button>
+
+                    <!--  SaeidN S29: star button beside the search/filter
+                          box: one click into ★ Favorites, again back to
+                          the previous group (text/highlight from
+                          code-behind, like the WPF view).  -->
+                    <Button
+                        x:Name="btnFavorites"
+                        Margin="{StaticResource MarginLr4}"
+                        Padding="10,4"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="Favorites">
+                        <TextBlock x:Name="txtFavoritesButton" FontSize="14" Text="☆ 0" />
                     </Button>
 
                     <TextBox

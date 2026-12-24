@@ -256,6 +256,23 @@
                     <materialDesign:PackIcon VerticalAlignment="Center" Kind="Plus" />
                 </Button>
 
+                <!--  SaeidN S29: star button beside the search/filter box:
+                      one click into ★ Favorites, again back to the
+                      previous group. Text (☆/★ + count) and the
+                      highlighted state are bound/set from code-behind
+                      (this view's DataContext is never set).  -->
+                <Button
+                    x:Name="btnFavorites"
+                    Height="30"
+                    Margin="{StaticResource MarginLeftRight4}"
+                    Padding="10,2"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Favorites"
+                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                    ToolTip="Favorites">
+                    <TextBlock x:Name="txtFavoritesButton" FontSize="14" Text="☆ 0" />
+                </Button>
+
                 <TextBox
                     x:Name="txtServerFilter"
                     Width="200"
