@@ -43,7 +43,7 @@ public partial class ProfilesView
             this.Bind(ViewModel, vm => vm.SelectedProfile, v => v.lstProfiles.SelectedItem).DisposeWith(disposables);
 
             // SaeidN: searchable group dropdown + recent-group chips
-            GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub).DisposeWith(disposables);
+            GroupSelector.Attach(cmbGroup, ViewModel.SubItems, () => ViewModel.SelectedSub, hideHiddenCategories: true).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSubGroup, v => v.cmbGroup.SelectedItem).DisposeWith(disposables);
             // SaeidN S20: selected sub's config count beside the box.
             this.OneWayBind(ViewModel, vm => vm.SelectedSubCountText, v => v.txtSelectedSubCount.Text).DisposeWith(disposables);

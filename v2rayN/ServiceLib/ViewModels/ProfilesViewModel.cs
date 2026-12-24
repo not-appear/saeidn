@@ -465,8 +465,10 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     // SaeidN: pinned groups in subscription order; the synthetic all-groups
     // entry (no id) can never be pinned.
+    // SaeidN S26: pinned chips sit in the top bar too, so a hidden
+    // category's subs leave the chips as well (still in settings).
     public static List<SubItem> PinnedSubs(IEnumerable<SubItem> subItems)
-        => subItems.Where(t => t.Pinned && t.Id.IsNotEmpty()).ToList();
+        => subItems.Where(t => t.Pinned && t.Id.IsNotEmpty() && !t.CategoryHidden).ToList();
 
     // SaeidN S12: highlight the pinned chip of the selected group.
     private void RefreshPinnedActive()

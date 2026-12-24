@@ -16,7 +16,7 @@
         <TextBlock
             Margin="{StaticResource Margin4}"
             DockPanel.Dock="Top"
-            Text="Group your subscriptions under names you choose. Deleting a category leaves its subscriptions uncategorized; no subscription is deleted."
+            Text="Group your subscriptions under names you choose. Uncheck Show to hide a category's subscriptions from the top group selector (they stay in subscription settings). Use Move up / Move down to reorder the categories everywhere; Uncategorized always stays last. Deleting a category leaves its subscriptions uncategorized; no subscription is deleted."
             TextWrapping="Wrap" />
         <TextBlock
             x:Name="txtError"
@@ -60,9 +60,44 @@
                 Margin="{StaticResource Margin4}"
                 Content="Delete" />
         </Grid>
-        <ListBox
-            x:Name="lstCategories"
-            Margin="{StaticResource Margin4}"
-            DisplayMemberBinding="{Binding Display}" />
+        <!--  SaeidN S26: reorder categories (order applies to every grouped list)  -->
+        <Grid Margin="{StaticResource Margin4}" ColumnDefinitions="*,*,*,*" DockPanel.Dock="Bottom">
+            <Button
+                x:Name="btnMoveTop"
+                Grid.Column="0"
+                Margin="{StaticResource Margin4}"
+                Content="Move to top" />
+            <Button
+                x:Name="btnMoveUp"
+                Grid.Column="1"
+                Margin="{StaticResource Margin4}"
+                Content="Move up" />
+            <Button
+                x:Name="btnMoveDown"
+                Grid.Column="2"
+                Margin="{StaticResource Margin4}"
+                Content="Move down" />
+            <Button
+                x:Name="btnMoveBottom"
+                Grid.Column="3"
+                Margin="{StaticResource Margin4}"
+                Content="Move to bottom" />
+        </Grid>
+        <ListBox x:Name="lstCategories" Margin="{StaticResource Margin4}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vms:SubCategoriesViewModel+CategoryRow">
+                    <StackPanel Orientation="Horizontal">
+                        <!--  SaeidN S26: show/hide this category in the top group selector  -->
+                        <CheckBox
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            Click="ChkShow_Click"
+                            Content="Show"
+                            IsChecked="{Binding IsShown, Mode=OneWay}" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding Display}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
     </DockPanel>
 </Window>

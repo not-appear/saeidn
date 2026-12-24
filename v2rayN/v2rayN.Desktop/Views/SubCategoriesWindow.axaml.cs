@@ -3,7 +3,7 @@ using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
 
-// SaeidN S25: subscription category manager (create/rename/delete).
+// SaeidN S25: subscription category manager (create/rename/delete/reorder).
 public partial class SubCategoriesWindow : WindowBase<SubCategoriesViewModel>
 {
     public SubCategoriesWindow()
@@ -23,6 +23,10 @@ public partial class SubCategoriesWindow : WindowBase<SubCategoriesViewModel>
             this.BindCommand(ViewModel, vm => vm.AddCmd, v => v.btnAdd).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.RenameCmd, v => v.btnRename).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.DeleteCmd, v => v.btnDelete).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveTopCmd, v => v.btnMoveTop).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveUpCmd, v => v.btnMoveUp).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveDownCmd, v => v.btnMoveDown).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.MoveBottomCmd, v => v.btnMoveBottom).DisposeWith(disposables);
 
             ViewModel.ShowYesNoInteraction.RegisterHandler(async interaction =>
             {
@@ -30,5 +34,15 @@ public partial class SubCategoriesWindow : WindowBase<SubCategoriesViewModel>
                 interaction.SetOutput(result == ButtonResult.Yes);
             }).DisposeWith(disposables);
         });
+    }
+
+    // SaeidN S26: Show toggle beside the category name.
+    private async void ChkShow_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.CheckBox { DataContext: SubCategoriesViewModel.CategoryRow row } checkBox
+            && ViewModel != null)
+        {
+            await ViewModel.SetShownAsync(row, checkBox.IsChecked == true);
+        }
     }
 }
