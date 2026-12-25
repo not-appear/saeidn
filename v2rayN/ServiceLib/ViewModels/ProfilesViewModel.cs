@@ -649,6 +649,34 @@ public partial class ProfilesViewModel : MyReactiveObject
         await SetFavoriteAsync([row], !row.IsFavorite);
     }
 
+    // S33: star/unstar by id (speed-test Results/History rows);
+    // keeps the visible grid row in sync.
+    public async Task SetFavoriteByIdAsync(string indexId, bool isFavorite)
+    {
+        if (indexId.IsNullOrEmpty())
+        {
+            return;
+        }
+        if (await ConfigDbHandler.SetProfileFavorite(indexId, isFavorite) != 0)
+        {
+            NoticeManager.Instance.Enqueue(ResUI.OperationFailed);
+            return;
+        }
+        var row = _profileByIndexId.GetValueOrDefault(indexId)
+                  ?? ProfileItems.FirstOrDefault(t => t.IndexId == indexId);
+        if (row != null)
+        {
+            row.IsFavorite = isFavorite;
+            if (!isFavorite && FavoritesLogic.IsFavoritesGroup(_config.SubIndexId))
+            {
+                ProfileItems.Remove(row);
+                _profileByIndexId.Remove(row.IndexId);
+                UpdateFavoritesEmptyState();
+            }
+        }
+        await RefreshServerCountsAsync();
+    }
+
     // Context menu: star every selected config, or unstar them all when
     // every selected config is already starred.
     public async Task ToggleFavoriteSelectedAsync()
@@ -970,6 +998,16 @@ public partial class ProfilesViewModel : MyReactiveObject
         var dicServerStat = ((_config.GuiItem.EnableStatistics ? StatisticsManager.Instance.ServerStat : null) ?? [])
             .Where(t => t.IndexId.IsNotEmpty())
             .GroupBy(t => t.IndexId).ToDictionary(g => g.Key, g => g.First());
+        // S33: "Speed" mark for configs with speed-test history.
+        HashSet<string> speedTestedIds;
+        try
+        {
+            speedTestedIds = await SpeedTestHistoryStore.TestedIndexIdsAsync();
+        }
+        catch
+        {
+            speedTestedIds = [];
+        }
         var dicProfileExs = (await ProfileExManager.Instance.GetProfileExs())
             .Where(t => t.IndexId.IsNotEmpty())
             .GroupBy(t => t.IndexId).ToDictionary(g => g.Key, g => g.First());
@@ -989,6 +1027,7 @@ public partial class ProfilesViewModel : MyReactiveObject
                 Subid = t.Subid,
                 SubRemarks = t.SubRemarks,
                 IsFavorite = t.IsFavorite,
+                HasSpeedTest = t.IndexId.IsNotEmpty() && speedTestedIds.Contains(t.IndexId),
                 DialMode = t.DialMode,
                 // SaeidN S28: Decoy222 badge; Custom configs carry the
                 // dialMode inside their file, not the DialMode field.

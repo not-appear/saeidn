@@ -1,7 +1,24 @@
 namespace ServiceLib.ViewModels;
 
+// SaeidN S33: like PattN — a separate Update button per row (app,
+// each core, geo files, Psiphon list) plus the bottom button that
+// updates everything selected together. The app row now uses the
+// full in-app self-update (own repo not-appear/saeidn, progress,
+// verify, backup/rollback, auto install + relaunch); cores keep
+// PattN's pinned/upstream sources. In update-all the cores finish
+// first and the app update installs last, then relaunches.
 public partial class CheckUpdateViewModel : MyReactiveObject
 {
+    public Interaction<string, bool> ShowYesNoInteraction { get; } = new();
+    private SelfUpdateService.CheckResult? _pendingSelfUpdate;
+    private string? _stagedManifestPath;
+
+    [Reactive] public partial string SelfUpdateStatus { get; set; }
+    [Reactive] public partial double SelfUpdateProgress { get; set; }
+    [Reactive] public partial bool IsUpdating { get; set; }
+    public ReactiveCommand<RxVoid, RxVoid> SelfUpdateCmd { get; }
+    public ReactiveCommand<CheckUpdateModel, RxVoid> UpdateRowCmd { get; }
+
     private const string _geo = "GeoFiles";
     private readonly ECoreType _v2rayN = ECoreType.v2rayN;
     private List<CheckUpdateModel> _lstUpdated = [];
@@ -31,6 +48,26 @@ public partial class CheckUpdateViewModel : MyReactiveObject
         {
             Logging.SaveLog(_tag, ex);
             _ = UpdateView(_v2rayN, ex.Message);
+        });
+
+        SelfUpdateStatus = $"SaeidN {Utils.GetVersionInfo()} — updates come from not-appear/saeidn.";
+        SelfUpdateCmd = ReactiveCommand.CreateFromTask(
+            () => Task.Run(SelfUpdateOnlyTask),
+            this.WhenAnyValue(x => x.IsUpdating, updating => !updating));
+        SelfUpdateCmd.ThrownExceptions.Subscribe(ex =>
+        {
+            Logging.SaveLog(_tag, ex);
+            SelfUpdateStatus = ex.Message;
+            IsUpdating = false;
+        });
+        UpdateRowCmd = ReactiveCommand.CreateFromTask<CheckUpdateModel>(
+            model => Task.Run(() => UpdateRowTask(model)),
+            this.WhenAnyValue(x => x.IsUpdating, updating => !updating));
+        UpdateRowCmd.ThrownExceptions.Subscribe(ex =>
+        {
+            Logging.SaveLog(_tag, ex);
+            _ = UpdateView(_v2rayN, ex.Message);
+            IsUpdating = false;
         });
 
         EnableUpdateViaProxy = _config.CheckUpdateItem.UpdateViaProxy;
@@ -211,7 +248,44 @@ public partial class CheckUpdateViewModel : MyReactiveObject
 
     private async Task CheckUpdateTask()
     {
+        IsUpdating = true;
+        try
+        {
+            await CheckUpdateTaskInner();
+        }
+        finally
+        {
+            IsUpdating = false;
+        }
+    }
+
+    private async Task CheckUpdateTaskInner()
+    {
         _lstUpdated.Clear();
+        _stagedManifestPath = null;
+        _pendingSelfUpdate = null;
+
+        // S33 update-all: if the app row is selected, check SaeidN
+        // first and confirm the restart (TUN/admin warning) before
+        // anything downloads. Declining aborts the whole run; he can
+        // untick the app row to update only the cores.
+        var appSelected = CheckUpdateModels.Any(t =>
+            t.CoreType == _v2rayN && t.IsSelected == true)
+            && !Utils.IsPackagedInstall();
+        if (appSelected)
+        {
+            await UpdateView(_v2rayN, "Checking for a SaeidN update…");
+            _pendingSelfUpdate = await new SelfUpdateService(_config).CheckAsync();
+            await UpdateView(_v2rayN, _pendingSelfUpdate.Message);
+            SelfUpdateStatus = _pendingSelfUpdate.Message;
+            if (_pendingSelfUpdate.HasUpdate
+                && !await ConfirmSelfUpdateAsync(_pendingSelfUpdate))
+            {
+                SelfUpdateStatus = "Update cancelled — nothing was changed.";
+                return;
+            }
+        }
+
         _lstUpdated = CheckUpdateModels
             .Where(x => x.IsSelected == true)
             .Select(x => new CheckUpdateModel()
@@ -334,18 +408,156 @@ public partial class CheckUpdateViewModel : MyReactiveObject
 
     private async Task CheckUpdateN(bool preRelease)
     {
-        async Task _updateUI(bool success, string msg)
+        // S33: the app update is the in-app self-update, not the old
+        // download-and-hope AmazTool path. Download + verify here;
+        // the install itself runs last in UpdateFinished, after the
+        // cores, and relaunches the app.
+        var check = _pendingSelfUpdate
+                    ?? await new SelfUpdateService(_config).CheckAsync();
+        _pendingSelfUpdate = check;
+        await UpdateView(_v2rayN, check.Message);
+        SelfUpdateStatus = check.Message;
+        if (!check.HasUpdate || check.Release == null || check.Asset == null)
         {
-            await UpdateView(_v2rayN, msg);
-            if (success)
-            {
-                await UpdateView(_v2rayN, ResUI.OperationSuccess);
-                UpdatedPlusPlus(_v2rayN, msg);
-            }
+            UpdatedPlusPlus(_v2rayN, "");
+            return;
         }
-        using var downloadService = await DownloadService.CreateDownloadServiceWithCheck(EnableUpdateViaProxy);
-        await new UpdateService(downloadService, _config, _updateUI).CheckUpdateGuiN(preRelease)
-            .ContinueWith(t => UpdatedPlusPlus(_v2rayN, ""));
+        var stage = await new SelfUpdateService(_config)
+            .DownloadVerifyAndStageAsync(check.Release, check.Asset,
+                (percent, text) =>
+                {
+                    SelfUpdateProgress = percent;
+                    SelfUpdateStatus = text;
+                    _ = UpdateView(_v2rayN, text);
+                },
+                launchUpdater: false);
+        if (stage.Error != null)
+        {
+            await UpdateView(_v2rayN, stage.Error);
+            SelfUpdateStatus = stage.Error;
+            UpdatedPlusPlus(_v2rayN, "");
+            return;
+        }
+        _stagedManifestPath = stage.ManifestPath;
+        await UpdateView(_v2rayN,
+            $"SaeidN {check.Release.Tag} downloaded and verified; " +
+            "it installs after the cores and relaunches the app.");
+        UpdatedPlusPlus(_v2rayN, stage.ManifestPath ?? "");
+    }
+
+    // S33: the dedicated SaeidN update button — check, confirm,
+    // download with progress, verify, install, relaunch. No manual
+    // GitHub download or install steps.
+    private async Task SelfUpdateOnlyTask()
+    {
+        IsUpdating = true;
+        try
+        {
+            SelfUpdateProgress = 0;
+            SelfUpdateStatus = "Checking for a SaeidN update…";
+            var check = await new SelfUpdateService(_config).CheckAsync();
+            SelfUpdateStatus = check.Message;
+            await UpdateView(_v2rayN, check.Message);
+            if (!check.HasUpdate || check.Release == null || check.Asset == null)
+            {
+                return;
+            }
+            if (!await ConfirmSelfUpdateAsync(check))
+            {
+                SelfUpdateStatus = "Update cancelled — nothing was changed.";
+                return;
+            }
+            var stage = await new SelfUpdateService(_config)
+                .DownloadVerifyAndStageAsync(check.Release, check.Asset,
+                    (percent, text) =>
+                    {
+                        SelfUpdateProgress = percent;
+                        SelfUpdateStatus = text;
+                        _ = UpdateView(_v2rayN, text);
+                    },
+                    launchUpdater: true);
+            if (stage.Error != null)
+            {
+                SelfUpdateStatus = stage.Error;
+                await UpdateView(_v2rayN, stage.Error);
+                return;
+            }
+            SelfUpdateStatus =
+                $"Installing SaeidN {check.Release.Tag} and relaunching…";
+            await AppManager.Instance.AppExitAsync(true);
+        }
+        finally
+        {
+            IsUpdating = false;
+        }
+    }
+
+    private async Task<bool> ConfirmSelfUpdateAsync(
+        SelfUpdateService.CheckResult check)
+    {
+        var warnings = new List<string>();
+        if (_config.TunModeItem.EnableTun)
+        {
+            warnings.Add("TUN is on: the connection will drop briefly " +
+                         "while the app restarts, then TUN comes back " +
+                         "exactly as configured.");
+        }
+        if (Utils.IsAdministrator())
+        {
+            warnings.Add("SaeidN is running as administrator; the " +
+                         "relaunched app will ask for administrator " +
+                         "again (needed for TUN/SNI).");
+        }
+        var text =
+            $"Update SaeidN to {check.Release?.Tag} now?\n\n" +
+            "It downloads in the app, verifies the package, keeps a " +
+            "backup of the current version for rollback, installs, " +
+            "and relaunches automatically. Your settings, " +
+            "subscriptions and configs are not touched." +
+            (warnings.Count > 0 ? "\n\n" + string.Join("\n", warnings) : "");
+        return await ShowYesNoInteraction.HandleSafe(text);
+    }
+
+    // S33: one row's own Update button (app / one core / geo /
+    // Psiphon), separate from the bottom update-everything button.
+    private async Task UpdateRowTask(CheckUpdateModel item)
+    {
+        if (item.CoreType == _v2rayN && !item.IsGeoFile && !item.IsPsiphonServers)
+        {
+            await SelfUpdateOnlyTask();
+            return;
+        }
+        IsUpdating = true;
+        try
+        {
+            _lstUpdated = [new CheckUpdateModel
+            {
+                CoreType = item.CoreType,
+                IsPsiphonServers = item.IsPsiphonServers,
+                IsGeoFile = item.IsGeoFile,
+            }];
+            _stagedManifestPath = null;
+            await SaveSelectedCoreTypes();
+            await UpdateView(item.CoreType, "...");
+            if (item.IsPsiphonServers)
+            {
+                await UpdatePsiphonServersView("...");
+                await CheckUpdatePsiphonServers();
+            }
+            else if (item.IsGeoFile)
+            {
+                await CheckUpdateGeo();
+            }
+            else if (item.CoreType.HasValue)
+            {
+                await CheckUpdateCore(item, item.IsCheckPreRelease);
+            }
+            await UpdateFinished();
+        }
+        finally
+        {
+            IsUpdating = false;
+        }
     }
 
     private async Task CheckUpdateCore(CheckUpdateModel model, bool preRelease)
@@ -381,10 +593,15 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             await Task.Delay(2000);
             await UpgradeCore();
 
-            if (_lstUpdated.Any(x => x.CoreType == _v2rayN && x.IsFinished == true))
+            if (_stagedManifestPath.IsNotEmpty())
             {
-                await Task.Delay(1000);
+                // S33: cores are done; install the verified app
+                // update and relaunch (no core reload here — the
+                // relaunched app starts the core/TUN from the
+                // untouched settings).
+                await Task.Delay(500);
                 await UpgradeN();
+                return;
             }
             await Task.Delay(1000);
             await UpdateFinishedSub(true);
@@ -426,28 +643,25 @@ public partial class CheckUpdateViewModel : MyReactiveObject
     {
         try
         {
-            var fileName = _lstUpdated.FirstOrDefault(x => x.CoreType == _v2rayN)?.FileName;
-            if (fileName.IsNullOrEmpty())
+            if (_stagedManifestPath.IsNullOrEmpty())
             {
                 return;
             }
-            if (!Utils.UpgradeAppExists(out var upgradeFileName))
+            var error = SelfUpdateService.LaunchUpdater(_stagedManifestPath);
+            if (error != null)
             {
-                await UpdateView(_v2rayN, ResUI.UpgradeAppNotExistTip);
-                NoticeManager.Instance.SendMessageAndEnqueue(ResUI.UpgradeAppNotExistTip);
-                Logging.SaveLog("UpgradeApp does not exist");
+                await UpdateView(_v2rayN, error);
+                SelfUpdateStatus = error;
+                NoticeManager.Instance.SendMessageAndEnqueue(error);
                 return;
             }
-
-            var id = ProcUtils.ProcessStart(upgradeFileName, fileName, Utils.StartupPath());
-            if (id > 0)
-            {
-                await AppManager.Instance.AppExitAsync(true);
-            }
+            SelfUpdateStatus = "Installing the SaeidN update and relaunching…";
+            await AppManager.Instance.AppExitAsync(true);
         }
         catch (Exception ex)
         {
             await UpdateView(_v2rayN, ex.Message);
+            SelfUpdateStatus = ex.Message;
         }
     }
 

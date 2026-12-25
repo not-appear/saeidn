@@ -11,6 +11,11 @@ public partial class ProfileItemModel : ReactiveObject
     // flips in place without a list refresh.
     [Reactive]
     public partial bool IsFavorite { get; set; }
+
+    // SaeidN S33: this config has speed-test history ("Speed" mark
+    // in the list; its context menu opens that history).
+    [Reactive]
+    public partial bool HasSpeedTest { get; set; }
     public string IndexId { get; set; }
     public EConfigType ConfigType { get; set; }
     public string Remarks { get; set; }

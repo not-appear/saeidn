@@ -1,17 +1,22 @@
 namespace ServiceLib.ViewModels;
 
-// SaeidN S32: the Speed Test window — Ookla-like download+upload test
-// through a config, short (~5-8 s of transfer per config). Three
-// scopes: the selected config, every config of the current
-// subscription/group (sequential, stoppable), or configs ticked in a
-// checkbox list (pre-ticked from the grid selection). The data/time
-// estimate is always visible before Start, and a run over more than
-// one config asks first with the worst-case numbers. Results are
-// saved to history (full config spec, date/time, down/up, ping, exit
-// IP, ISP, country) and shown beside past runs for comparison.
+// SaeidN S32, S33 parity with SaeidNG 2.4.7.12: the Speed Test
+// window — Ookla-like download+upload test through a config
+// (4.5 s down / 6 s up). Three scopes: the selected config, every
+// config of the current subscription/group (sequential, stoppable),
+// or configs ticked in a checkbox list (pre-ticked from the grid
+// selection). No estimate/description clutter (S33); a run over more
+// than one config still asks first. The gauge shows the live rate
+// and returns to zero after each test — results live only in the
+// Results/History grids. Rows carry the connected network, the
+// composite Best-overall score, a favorite star and Set active; the
+// active config is marked everywhere. History filters by network
+// (and optionally to one config, from the main list's context menu).
 // User-initiated only: nothing here runs on a timer or at startup.
 public partial class SpeedTestViewModel : MyReactiveObject
 {
+    public const string AllNetworks = "All networks";
+
     public Interaction<string, bool> ShowYesNoInteraction { get; } = new();
 
     public enum Scope
@@ -23,12 +28,17 @@ public partial class SpeedTestViewModel : MyReactiveObject
 
     // One tickable config in the Choose list (light row; the full
     // profile is fetched only when its test starts).
-    public sealed class PickRow : ReactiveObject
+    public sealed partial class PickRow : ReactiveObject
     {
         public required string IndexId { get; init; }
         public required string Remarks { get; init; }
         public required string ConfigType { get; init; }
         public string SubRemarks { get; init; } = string.Empty;
+
+        // S33: active/favorite state on the test screen itself.
+        [Reactive] public partial bool IsActive { get; set; }
+        [Reactive] public partial bool IsFavorite { get; set; }
+        public string StarText => IsFavorite ? "★" : "☆";
 
         private bool _isChecked;
         public bool IsChecked
@@ -37,6 +47,8 @@ public partial class SpeedTestViewModel : MyReactiveObject
             set => this.RaiseAndSetIfChanged(ref _isChecked, value);
         }
 
+        public void RefreshStar() => this.RaisePropertyChanged(nameof(StarText));
+
         public string Display => SubRemarks.IsNotEmpty()
             ? $"{Remarks}  [{ConfigType}]  — {SubRemarks}"
             : $"{Remarks}  [{ConfigType}]";
@@ -44,11 +56,28 @@ public partial class SpeedTestViewModel : MyReactiveObject
 
     // A history/result row with display formatting; numeric properties
     // delegate so grid sorting compares numbers, not text.
-    public sealed class HistoryRow(SpeedTestHistoryItem item)
+    public sealed partial class HistoryRow(SpeedTestHistoryItem item) : ReactiveObject
     {
         public SpeedTestHistoryItem Item { get; } = item;
-        public string DateText => DateTimeOffset.FromUnixTimeSeconds(Item.TestedAt)
-            .LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+
+        // S33: active/favorite state in Results and History rows.
+        [Reactive] public partial bool IsActive { get; set; }
+        [Reactive] public partial bool IsFavorite { get; set; }
+        public string StarText => IsFavorite ? "★" : "☆";
+        public string SetActiveText => IsActive ? "Active" : "Set active";
+        public void RefreshRowState()
+        {
+            this.RaisePropertyChanged(nameof(StarText));
+            this.RaisePropertyChanged(nameof(SetActiveText));
+        }
+
+        public string DateText => SpeedTestLogic.FormatDate(Item.TestedAt);
+        public string ConnectedNetwork => Item.ConnectedNetwork.IsNotEmpty()
+            ? Item.ConnectedNetwork : "Unknown";
+        public double Score => Item.Status == "OK" || Item.DownloadMbps > 0
+            ? SpeedTestLogic.CompositeScore(Item.DownloadMbps, Item.UploadMbps, Item.PingMs)
+            : 0;
+        public string ScoreText => SpeedTestLogic.FormatScore(Score);
         public string Remarks => Item.Remarks;
         public string SubRemarks => Item.SubRemarks;
         public string ConfigType => Item.ConfigType;
@@ -68,6 +97,7 @@ public partial class SpeedTestViewModel : MyReactiveObject
             $"Tested: {DateText}\n" +
             $"Ping: {PingText} ms   Download: {DownloadText} Mbps ({SpeedTestLogic.FormatBytes(Item.DownloadBytes)})   " +
             $"Upload: {UploadText} Mbps ({SpeedTestLogic.FormatBytes(Item.UploadBytes)})\n" +
+            $"Network: {ConnectedNetwork}   Score: {ScoreText}\n" +
             $"Exit IP: {Item.ExitIp}   ISP: {Item.Isp}   Country: {Item.Country}\n" +
             $"Status: {Item.Status}\n\nFull config:\n{Item.FullSpec}";
     }
@@ -80,14 +110,28 @@ public partial class SpeedTestViewModel : MyReactiveObject
     private readonly HashSet<string> _preselectedIds;
     private CancellationTokenSource? _runCts;
     private bool _pickLoaded;
+    private readonly List<HistoryRow> _allHistory = [];
+    private readonly string? _historyFilterIndexId;
+    private readonly Func<string, Task>? _setActiveAsync;
+    private readonly Func<string, bool, Task>? _setFavoriteAsync;
 
     public BulkObservableCollection<PickRow> PickRows { get; } = [];
     public BulkObservableCollection<HistoryRow> Results { get; } = [];
     public BulkObservableCollection<HistoryRow> History { get; } = [];
 
     [Reactive] public partial Scope SelectedScope { get; set; }
-    [Reactive] public partial string EstimateText { get; set; }
     [Reactive] public partial string StatusText { get; set; }
+    // S33 gauge: live Mbps + phase; back to zero after each test.
+    [Reactive] public partial double GaugeMbps { get; set; }
+    [Reactive] public partial string GaugePhase { get; set; }
+    public string GaugeText => $"{SpeedTestLogic.FormatMbps(GaugeMbps)} Mbps";
+    public string ScoreCaption => SpeedTestLogic.ScoreFormulaCaption;
+    [Reactive] public partial string NetworkFilter { get; set; }
+    public BulkObservableCollection<string> NetworkOptions { get; } = [];
+    public bool HistoryFilterActive => _historyFilterIndexId.IsNotEmpty();
+    public string HistoryFilterLabel => HistoryFilterActive
+        ? $"History for: {_selectedRemarks}"
+        : string.Empty;
     [Reactive] public partial bool IsRunning { get; set; }
     [Reactive] public partial double ProgressValue { get; set; }
     [Reactive] public partial double ProgressMax { get; set; }
@@ -108,12 +152,23 @@ public partial class SpeedTestViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> CheckNoneCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> DeleteHistoryCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> ClearHistoryCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> SortBestCmd { get; }
+    public ReactiveCommand<HistoryRow, RxVoid> ToggleFavoriteRowCmd { get; }
+    public ReactiveCommand<HistoryRow, RxVoid> SetActiveRowCmd { get; }
+    public ReactiveCommand<PickRow, RxVoid> ToggleFavoritePickCmd { get; }
+    public ReactiveCommand<PickRow, RxVoid> SetActivePickCmd { get; }
 
     public SpeedTestViewModel(
         string groupSubId, string groupName, int groupCount,
         string? selectedIndexId, string selectedRemarks,
-        IReadOnlyList<string> preselectedIds)
+        IReadOnlyList<string> preselectedIds,
+        string? historyFilterIndexId = null,
+        Func<string, Task>? setActiveAsync = null,
+        Func<string, bool, Task>? setFavoriteAsync = null)
     {
+        _historyFilterIndexId = historyFilterIndexId;
+        _setActiveAsync = setActiveAsync;
+        _setFavoriteAsync = setFavoriteAsync;
         _config = ConfigTextHandler.Config;
         _groupSubId = groupSubId ?? string.Empty;
         _groupName = groupName ?? string.Empty;
@@ -123,9 +178,9 @@ public partial class SpeedTestViewModel : MyReactiveObject
         _preselectedIds = preselectedIds.Where(t => t.IsNotEmpty()).ToHashSet();
 
         SelectedScope = _selectedIndexId.IsNotEmpty() ? Scope.Selected : Scope.Choose;
-        EstimateText = string.Empty;
-        StatusText = "Pick a scope, check the estimate, then Start. " +
-                     "The test runs through a separate test core; your current connection is not touched.";
+        StatusText = "Ready.";
+        GaugePhase = string.Empty;
+        NetworkFilter = AllNetworks;
         PickFilter = string.Empty;
         ProgressMax = 1;
 
@@ -136,7 +191,7 @@ public partial class SpeedTestViewModel : MyReactiveObject
                 {
                     await LoadPickRowsAsync();
                 }
-                RefreshEstimate();
+                RefreshScopeCount();
             });
         this.WhenAnyValue(x => x.SelectedHistory, x => x.SelectedResult)
             .Subscribe(_ => this.RaisePropertyChanged(nameof(DetailText)));
@@ -149,9 +204,22 @@ public partial class SpeedTestViewModel : MyReactiveObject
         CheckNoneCmd = ReactiveCommand.Create(() => SetAllChecked(false));
         DeleteHistoryCmd = ReactiveCommand.CreateFromTask(DeleteSelectedHistoryAsync);
         ClearHistoryCmd = ReactiveCommand.CreateFromTask(ClearHistoryAsync);
+        SortBestCmd = ReactiveCommand.Create(SortBest);
+        ToggleFavoriteRowCmd = ReactiveCommand.CreateFromTask<HistoryRow>(
+            row => ToggleFavoriteAsync(row.Item.IndexId));
+        SetActiveRowCmd = ReactiveCommand.CreateFromTask<HistoryRow>(
+            row => SetActiveAsync(row.Item.IndexId));
+        ToggleFavoritePickCmd = ReactiveCommand.CreateFromTask<PickRow>(
+            row => ToggleFavoriteAsync(row.IndexId));
+        SetActivePickCmd = ReactiveCommand.CreateFromTask<PickRow>(
+            row => SetActiveAsync(row.IndexId));
+        this.WhenAnyValue(x => x.GaugeMbps)
+            .Subscribe(_ => this.RaisePropertyChanged(nameof(GaugeText)));
+        this.WhenAnyValue(x => x.NetworkFilter)
+            .Subscribe(_ => ApplyHistoryFilter());
 
         _ = LoadHistoryAsync();
-        RefreshEstimate();
+        RefreshScopeCount();
     }
 
     private async Task LoadHistoryAsync()
@@ -159,12 +227,150 @@ public partial class SpeedTestViewModel : MyReactiveObject
         try
         {
             var rows = await SpeedTestHistoryStore.AllAsync();
+            var historyRows = rows.Select(t => new HistoryRow(t)).ToList();
+            await RefreshRowStatesAsync(historyRows);
             RxSchedulers.MainThreadScheduler.Schedule(() =>
-                History.ReplaceRange(rows.Select(t => new HistoryRow(t))));
+            {
+                _allHistory.Clear();
+                _allHistory.AddRange(historyRows);
+                RefreshNetworkOptions();
+                ApplyHistoryFilter();
+            });
         }
         catch (Exception ex)
         {
             Logging.SaveLog(nameof(SpeedTestViewModel), ex);
+        }
+    }
+
+    // S33: mark which rows are the active config / starred, from the
+    // live config + profile table (history rows are snapshots).
+    private async Task RefreshRowStatesAsync(IEnumerable<HistoryRow> rows)
+    {
+        var list = rows.ToList();
+        var activeId = _config?.IndexId ?? string.Empty;
+        foreach (var row in list)
+        {
+            row.IsActive = row.Item.IndexId.IsNotEmpty()
+                           && row.Item.IndexId == activeId;
+            row.RefreshRowState();
+        }
+        try
+        {
+            var ids = list.Select(t => t.Item.IndexId)
+                .Where(t => t.IsNotEmpty()).Distinct().ToList();
+            if (ids.Count > 0)
+            {
+                var profiles = await ConfigDbQuery.GetProfileItemsByIndexIdsAsMap(ids);
+                foreach (var row in list)
+                {
+                    row.IsFavorite = profiles.TryGetValue(row.Item.IndexId, out var profile)
+                                     && profile.IsFavorite;
+                    row.RefreshRowState();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(SpeedTestViewModel), ex);
+        }
+    }
+
+    private void RefreshNetworkOptions()
+    {
+        var networks = _allHistory.Select(t => t.ConnectedNetwork)
+            .Distinct().OrderBy(t => t).ToList();
+        var current = NetworkFilter;
+        NetworkOptions.ReplaceRange(
+            new[] { AllNetworks }.Concat(networks));
+        NetworkFilter = networks.Contains(current) ? current : AllNetworks;
+    }
+
+    private void ApplyHistoryFilter()
+    {
+        var filtered = _allHistory
+            .Where(t => _historyFilterIndexId.IsNullOrEmpty()
+                        || t.Item.IndexId == _historyFilterIndexId)
+            .Where(t => NetworkFilter.IsNullOrEmpty()
+                        || NetworkFilter == AllNetworks
+                        || t.ConnectedNetwork == NetworkFilter)
+            .ToList();
+        History.ReplaceRange(filtered);
+    }
+
+    // S33 "Best overall": composite score descending, failures last
+    // (score 0), newest first within a score.
+    private void SortBest()
+    {
+        var sorted = History
+            .OrderByDescending(t => t.Score)
+            .ThenByDescending(t => t.Item.TestedAt)
+            .ToList();
+        History.ReplaceRange(sorted);
+        var sortedResults = Results
+            .OrderByDescending(t => t.Score)
+            .ThenByDescending(t => t.Item.TestedAt)
+            .ToList();
+        Results.ReplaceRange(sortedResults);
+    }
+
+    private async Task ToggleFavoriteAsync(string indexId)
+    {
+        if (indexId.IsNullOrEmpty())
+        {
+            return;
+        }
+        var current = _allHistory.FirstOrDefault(t => t.Item.IndexId == indexId)?.IsFavorite
+                      ?? Results.FirstOrDefault(t => t.Item.IndexId == indexId)?.IsFavorite
+                      ?? PickRows.FirstOrDefault(t => t.IndexId == indexId)?.IsFavorite
+                      ?? false;
+        var next = !current;
+        if (_setFavoriteAsync != null)
+        {
+            await _setFavoriteAsync(indexId, next);
+        }
+        else
+        {
+            await ConfigDbHandler.SetProfileFavorite(indexId, next);
+        }
+        foreach (var row in _allHistory.Concat(Results)
+                     .Where(t => t.Item.IndexId == indexId))
+        {
+            row.IsFavorite = next;
+            row.RefreshRowState();
+        }
+        foreach (var row in PickRows.Where(t => t.IndexId == indexId))
+        {
+            row.IsFavorite = next;
+            row.RefreshStar();
+        }
+    }
+
+    private async Task SetActiveAsync(string indexId)
+    {
+        if (indexId.IsNullOrEmpty())
+        {
+            return;
+        }
+        if (_setActiveAsync != null)
+        {
+            // The main list's own path: Decoy222/SNI guards, reload,
+            // active-marker refresh all apply.
+            await _setActiveAsync(indexId);
+        }
+        else
+        {
+            await ConfigTextHandler.SetDefaultServerIndex(indexId);
+        }
+        var activeId = _config?.IndexId ?? indexId;
+        foreach (var row in _allHistory.Concat(Results))
+        {
+            row.IsActive = row.Item.IndexId == activeId;
+            row.RefreshRowState();
+        }
+        foreach (var row in PickRows)
+        {
+            row.IsActive = row.IndexId == activeId;
         }
     }
 
@@ -188,17 +394,19 @@ public partial class SpeedTestViewModel : MyReactiveObject
                     ConfigType = t.ConfigType.ToString(),
                     SubRemarks = t.SubRemarks ?? string.Empty,
                     IsChecked = _preselectedIds.Contains(t.IndexId),
+                    IsActive = t.IndexId == (_config?.IndexId ?? string.Empty),
+                    IsFavorite = t.IsFavorite,
                 })
                 .ToList();
             foreach (var row in rows)
             {
                 row.WhenAnyValue(x => x.IsChecked)
-                    .Subscribe(_ => RefreshEstimate());
+                    .Subscribe(_ => RefreshScopeCount());
             }
             RxSchedulers.MainThreadScheduler.Schedule(() =>
             {
                 PickRows.ReplaceRange(rows);
-                RefreshEstimate();
+                RefreshScopeCount();
             });
             StatusText = $"{rows.Count} config(s) in {_groupName}; tick the ones to test.";
         }
@@ -219,24 +427,13 @@ public partial class SpeedTestViewModel : MyReactiveObject
                 row.IsChecked = value;
             }
         }
-        RefreshEstimate();
+        RefreshScopeCount();
     }
 
-    private int ScopeCount() => SelectedScope switch
+    private void RefreshScopeCount()
     {
-        Scope.Selected => _selectedIndexId.IsNotEmpty() ? 1 : 0,
-        Scope.AllInGroup => _groupCount,
-        _ => CheckedCount,
-    };
-
-    private void RefreshEstimate()
-    {
-        var count = ScopeCount();
-        EstimateText = count <= 0
-            ? SelectedScope == Scope.Choose
-                ? "Tick at least one config."
-                : "Nothing to test in this scope."
-            : "Estimate: " + SpeedTestLogic.EstimateFor(count).Describe();
+        // S33: no estimate sentence; only the ticked count is kept
+        // current for the Choose scope.
         this.RaisePropertyChanged(nameof(CheckedCount));
     }
 
@@ -263,19 +460,18 @@ public partial class SpeedTestViewModel : MyReactiveObject
         if (ids.Count == 0)
         {
             StatusText = "Nothing to test in this scope.";
-            RefreshEstimate();
+            RefreshScopeCount();
             return;
         }
-        // Data estimate first: anything beyond a single config asks,
-        // with the worst-case time and data in the question.
+        // S33: a batch still asks first, without the estimate text.
         if (ids.Count > 1)
         {
-            var estimate = SpeedTestLogic.EstimateFor(ids.Count);
             var scopeName = SelectedScope == Scope.AllInGroup
                 ? $"every config in \"{_groupName}\""
                 : "the ticked configs";
             if (await ShowYesNoInteraction.HandleSafe(
-                    $"Speed-test {scopeName}?\n\n{estimate.Describe()}\n\n" +
+                    $"Speed-test {scopeName} ({ids.Count} configs, one by one)?\n\n" +
+                    "You can stop at any time; finished results are kept in History. " +
                     "Each config is tested through its own short-lived core; " +
                     "your current connection stays as it is.") == false)
             {
@@ -285,6 +481,8 @@ public partial class SpeedTestViewModel : MyReactiveObject
         }
 
         IsRunning = true;
+        GaugeMbps = 0;
+        GaugePhase = string.Empty;
         _runCts = new CancellationTokenSource();
         var ct = _runCts.Token;
         ProgressMax = ids.Count;
@@ -319,17 +517,26 @@ public partial class SpeedTestViewModel : MyReactiveObject
                     {
                         await SpeedTestHistoryStore.AddAsync(row);
                         var historyRow = new HistoryRow(row);
+                        await RefreshRowStatesAsync([historyRow]);
                         RxSchedulers.MainThreadScheduler.Schedule(() =>
                         {
                             Results.Insert(0, historyRow);
-                            History.Insert(0, historyRow);
+                            _allHistory.Insert(0, historyRow);
+                            RefreshNetworkOptions();
+                            ApplyHistoryFilter();
                             SelectedResult = historyRow;
+                            // Gauge back to zero; the result is in
+                            // the grids only, not duplicated (S33).
+                            GaugeMbps = 0;
+                            GaugePhase = string.Empty;
                         });
                     },
                     progress => RxSchedulers.MainThreadScheduler.Schedule(() =>
                     {
                         StatusText = $"{index + 1}/{ids.Count}  {profile.Remarks} — " +
                                      progress.Text.Split(" — ", 2).LastOrDefault();
+                        GaugeMbps = progress.LiveMbps;
+                        GaugePhase = progress.Phase;
                     }),
                     ct);
                 done++;
@@ -346,6 +553,8 @@ public partial class SpeedTestViewModel : MyReactiveObject
         }
         finally
         {
+            GaugeMbps = 0;
+            GaugePhase = string.Empty;
             IsRunning = false;
             _runCts?.Dispose();
             _runCts = null;
@@ -360,8 +569,10 @@ public partial class SpeedTestViewModel : MyReactiveObject
             return;
         }
         await SpeedTestHistoryStore.DeleteAsync(row.Item);
+        _allHistory.Remove(row);
         History.Remove(row);
         Results.Remove(row);
+        RefreshNetworkOptions();
         SelectedHistory = null;
     }
 
@@ -377,7 +588,9 @@ public partial class SpeedTestViewModel : MyReactiveObject
             return;
         }
         await SpeedTestHistoryStore.ClearAsync();
+        _allHistory.Clear();
         History.Clear();
+        RefreshNetworkOptions();
         Results.Clear();
         SelectedHistory = null;
         SelectedResult = null;

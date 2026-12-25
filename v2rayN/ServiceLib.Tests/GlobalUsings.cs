@@ -43,3 +43,5 @@ global using ServiceLib.Services.CoreConfig;
 global using ServiceLib.Services.Statistics;
 global using SQLite;
 global using ServiceLib.Services.SpeedTest; // SaeidN S32
+global using ServiceLib.Services.SelfUpdate; // SaeidN S33
+global using SaeidN.SelfUpdate; // SaeidN S33

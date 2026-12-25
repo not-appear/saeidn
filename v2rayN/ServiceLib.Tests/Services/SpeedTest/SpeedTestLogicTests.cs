@@ -20,7 +20,7 @@ public class SpeedTestLogicTests
         await many.Describe().Contains("stop at any time").Should().BeTrue();
 
         // Caps keep one config bounded however fast it is.
-        await (SpeedTestLogic.WorstCaseBytesPerConfig <= 100L * 1024 * 1024).Should().BeTrue();
+        await (SpeedTestLogic.WorstCaseBytesPerConfig <= 120L * 1024 * 1024).Should().BeTrue();
     }
 
     [Test]
@@ -177,5 +177,102 @@ public class SpeedTestLogicTests
         await row.FullSpec.StartsWith("trojan://").Should().BeTrue();
         await (row.TestedAt > 0).Should().BeTrue();
         await row.Id.IsNotEmpty().Should().BeTrue();
+    }
+
+    // ---- SaeidN S33 parity with SaeidNG 2.4.7.12 ----
+
+    [Test]
+    public async Task Durations_LengthenedLikePhone()
+    {
+        await SpeedTestLogic.DownloadDuration.Should().BeEqualTo(TimeSpan.FromSeconds(4.5));
+        await SpeedTestLogic.UploadDuration.Should().BeEqualTo(TimeSpan.FromSeconds(6));
+        await (SpeedTestLogic.GracePeriod > TimeSpan.Zero).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task CompositeScore_FormulaAndFailuresLast()
+    {
+        // 500/500 Mbps, ping 0-ish: near 100.
+        var top = SpeedTestLogic.CompositeScore(500, 500, 1);
+        await (top > 99 && top <= 100).Should().BeTrue();
+        // Exact formula spot-check.
+        var expected = 100 * (0.55 * Math.Log(101) / Math.Log(501)
+                              + 0.30 * Math.Log(51) / Math.Log(501)
+                              + 0.15 / (1 + 100 / 100.0));
+        await (Math.Abs(SpeedTestLogic.CompositeScore(100, 50, 100) - expected) < 0.001)
+            .Should().BeTrue();
+        // Faster download beats slower at equal upload/ping; lower
+        // ping beats higher at equal speeds.
+        await (SpeedTestLogic.CompositeScore(50, 10, 100)
+               > SpeedTestLogic.CompositeScore(20, 10, 100)).Should().BeTrue();
+        await (SpeedTestLogic.CompositeScore(50, 10, 50)
+               > SpeedTestLogic.CompositeScore(50, 10, 300)).Should().BeTrue();
+        // Failures score 0 (sort last).
+        await SpeedTestLogic.CompositeScore(0, 0, -1).Should().BeEqualTo(0.0);
+        await SpeedTestLogic.FormatScore(0).Should().BeEqualTo("—");
+    }
+
+    [Test]
+    public async Task FormatDate_YearMonthDaySlashes()
+    {
+        var text = SpeedTestLogic.FormatDate(
+            new DateTimeOffset(2026, 12, 25, 10, 30, 5, TimeSpan.Zero)
+                .ToUnixTimeSeconds());
+        await (text.Contains("2026/12/25") || text.Contains("2026/12/24")
+               || text.Contains("2026/12/26")).Should().BeTrue();
+        await text.Contains("-").Should().BeFalse();
+    }
+
+    [Test]
+    public async Task UploadSlices_SmallFirstThenCountedAsWritten()
+    {
+        await SpeedTestLogic.UploadSliceSize(0)
+            .Should().BeEqualTo(SpeedTestLogic.UploadFirstSliceBytes);
+        await (SpeedTestLogic.UploadFirstSliceBytes
+               < SpeedTestLogic.UploadSliceBytes).Should().BeTrue();
+        await SpeedTestLogic.UploadSliceSize(SpeedTestLogic.UploadFirstSliceBytes)
+            .Should().BeEqualTo(SpeedTestLogic.UploadSliceBytes);
+    }
+
+    [Test]
+    public async Task NetworkLabel_WifiEthernetMobileUnknown()
+    {
+        await SpeedTestLogic.NetworkLabel("Wireless80211", "Wi-Fi", "HomeNet")
+            .Should().BeEqualTo("Wi-Fi (HomeNet)");
+        await SpeedTestLogic.NetworkLabel("Wireless80211", "Wi-Fi", null)
+            .Should().BeEqualTo("Wi-Fi");
+        await SpeedTestLogic.NetworkLabel("Ethernet", "Ethernet", null)
+            .Should().BeEqualTo("Ethernet");
+        await SpeedTestLogic.NetworkLabel("GigabitEthernet", "LAN", null)
+            .Should().BeEqualTo("Ethernet");
+        await SpeedTestLogic.NetworkLabel("Wwanpp", "Mobile", null)
+            .Should().BeEqualTo("Mobile broadband");
+        await SpeedTestLogic.NetworkLabel("Unknown", null, null)
+            .Should().BeEqualTo("Unknown");
+        await SpeedTestLogic.NetworkLabel(null, null, null)
+            .Should().BeEqualTo("Unknown");
+    }
+
+    [Test]
+    public async Task ParseNetshSsid_IgnoresBssid()
+    {
+        var output = "    SSID                   : HomeNet\n" +
+                     "    BSSID                  : aa:bb:cc:dd:ee:ff\n";
+        await SpeedTestLogic.ParseNetshSsid(output)!.Should().BeEqualTo("HomeNet");
+        await (SpeedTestLogic.ParseNetshSsid("no wifi here") == null).Should().BeTrue();
+        await (SpeedTestLogic.ParseNetshSsid(null) == null).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ParseLibreSpeedServers_FirstHttpsServer()
+    {
+        var json = """[{"name":"x","server":"http://insecure.example","dlURL":"backend/garbage.php","ulURL":"backend/empty.php"},{"name":"y","server":"https://speed.example/","dlURL":"backend/garbage.php","ulURL":"backend/empty.php"}]""";
+        var endpoints = SpeedTestLogic.ParseLibreSpeedServers(json);
+        await endpoints!.DownloadUrl.Should()
+            .BeEqualTo("https://speed.example/backend/garbage.php?ckSize=100");
+        await endpoints.UploadUrl.Should()
+            .BeEqualTo("https://speed.example/backend/empty.php");
+        await (SpeedTestLogic.ParseLibreSpeedServers("[]") == null).Should().BeTrue();
+        await (SpeedTestLogic.ParseLibreSpeedServers("junk") == null).Should().BeTrue();
     }
 }
