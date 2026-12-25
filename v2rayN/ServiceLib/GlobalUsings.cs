@@ -53,4 +53,6 @@ global using ServiceLib.Services.SubCategories;
 global using ServiceLib.Services.Favorites; // SaeidN S28: Favorites // SaeidN S25: subscription categories // SaeidN S21: «استثناهای مستقیم»
 global using ServiceLib.Services.Statistics;
 global using ServiceLib.Services.SpeedTest; // SaeidN S32: download+upload speed test
+global using ServiceLib.Services.SelfUpdate; // SaeidN S33: in-app self-update
+global using SaeidN.SelfUpdate; // SaeidN S33: shared with AmazTool
 global using SQLite;

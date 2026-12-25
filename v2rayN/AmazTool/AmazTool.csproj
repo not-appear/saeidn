@@ -5,6 +5,11 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- SaeidN S33: shared self-update logic (BCL-only), same code the unit tests cover -->
+		<Compile Include="..\ServiceLib\Services\SelfUpdate\SelfUpdateLogic.cs" Link="SelfUpdateLogic.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<Compile Update="Resx\Resource.Designer.cs">
 			<DesignTime>True</DesignTime>
 			<AutoGen>True</AutoGen>

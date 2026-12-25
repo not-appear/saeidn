@@ -32,6 +32,17 @@ public static class SpeedTestHistoryStore
             .ToListAsync();
     }
 
+    // SaeidN S33: configs that have any speed-test history (the
+    // "Speed" mark in the main list + its context-menu history).
+    public static async Task<HashSet<string>> TestedIndexIdsAsync()
+    {
+        EnsureTable();
+        var rows = await SQLiteHelper.Instance.TableAsync<SpeedTestHistoryItem>()
+            .ToListAsync();
+        return rows.Select(t => t.IndexId)
+            .Where(t => t.IsNotEmpty()).ToHashSet();
+    }
+
     public static async Task DeleteAsync(SpeedTestHistoryItem row)
     {
         EnsureTable();
