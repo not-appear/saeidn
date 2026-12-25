@@ -1,0 +1,223 @@
+<base:WindowBase
+    x:Class="v2rayN.Views.SpeedTestWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="clr-namespace:v2rayN.Base"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="Speed test (download + upload)"
+    Width="980"
+    Height="720"
+    MinWidth="760"
+    MinHeight="560"
+    x:TypeArguments="vms:SpeedTestViewModel"
+    ShowInTaskbar="False"
+    Style="{StaticResource WindowGlobal}"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <DockPanel Margin="{StaticResource Margin8}">
+        <!--  SaeidN S32: scope + estimate first; nothing runs until Start  -->
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock
+                Margin="{StaticResource Margin4}"
+                Text="Short download + upload test through each config (about 4 s down, 3 s up, Cloudflare). Each config runs in its own short-lived test core; your current connection, TUN and system proxy are not touched. Results are saved in History with the full config, date/time, ping, exit IP, ISP and country, so runs stay comparable."
+                TextWrapping="Wrap" />
+            <StackPanel Margin="{StaticResource Margin4}" Orientation="Horizontal">
+                <TextBlock
+                    x:Name="txtGroup"
+                    Margin="0,0,16,0"
+                    FontWeight="Bold" />
+                <TextBlock x:Name="txtSelected" Opacity="0.8" />
+            </StackPanel>
+            <StackPanel Margin="{StaticResource Margin4}" Orientation="Horizontal">
+                <RadioButton
+                    x:Name="rdoSelected"
+                    Margin="0,0,16,0"
+                    VerticalAlignment="Center"
+                    Content="Selected config"
+                    GroupName="Scope" />
+                <RadioButton
+                    x:Name="rdoAll"
+                    Margin="0,0,16,0"
+                    VerticalAlignment="Center"
+                    Content="All configs in this group (one by one)"
+                    GroupName="Scope" />
+                <RadioButton
+                    x:Name="rdoChoose"
+                    VerticalAlignment="Center"
+                    Content="Choose configs (checkboxes)"
+                    GroupName="Scope" />
+            </StackPanel>
+            <TextBlock
+                x:Name="txtEstimate"
+                Margin="{StaticResource Margin4}"
+                FontWeight="Bold"
+                TextWrapping="Wrap" />
+            <Grid Margin="{StaticResource Margin4}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    x:Name="btnStart"
+                    Grid.Column="0"
+                    MinWidth="110"
+                    Content="▶ Start"
+                    Style="{StaticResource DefButton}" />
+                <Button
+                    x:Name="btnStop"
+                    Grid.Column="1"
+                    MinWidth="110"
+                    Margin="{StaticResource MarginLeftRight8}"
+                    Content="■ Stop"
+                    Style="{StaticResource DefButton}" />
+                <ProgressBar
+                    x:Name="progress"
+                    Grid.Column="2"
+                    Height="18"
+                    VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock
+                x:Name="txtStatus"
+                Margin="{StaticResource Margin4}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!--  Full spec of the selected result/history row  -->
+        <TextBox
+            x:Name="txtDetail"
+            Height="150"
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Bottom"
+            FontFamily="Consolas"
+            HorizontalScrollBarVisibility="Auto"
+            IsReadOnly="True"
+            Style="{StaticResource DefTextBox}"
+            TextWrapping="NoWrap"
+            VerticalScrollBarVisibility="Auto" />
+
+        <TabControl x:Name="tabs" Margin="{StaticResource Margin4}">
+            <TabItem x:Name="tabChoose" Header="Choose configs">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="txtPickFilter"
+                            Grid.Column="0"
+                            Margin="{StaticResource Margin4}"
+                            VerticalContentAlignment="Center"
+                            materialDesign:HintAssist.Hint="Filter configs"
+                            materialDesign:TextFieldAssist.HasClearButton="True"
+                            AutomationProperties.Name="Filter configs"
+                            Style="{StaticResource DefTextBox}" />
+                        <Button
+                            x:Name="btnCheckAll"
+                            Grid.Column="1"
+                            Margin="{StaticResource Margin4}"
+                            Content="Check all"
+                            Style="{StaticResource DefButton}" />
+                        <Button
+                            x:Name="btnCheckNone"
+                            Grid.Column="2"
+                            Margin="{StaticResource Margin4}"
+                            Content="Check none"
+                            Style="{StaticResource DefButton}" />
+                    </Grid>
+                    <ListBox
+                        x:Name="lstPick"
+                        Margin="{StaticResource Margin4}"
+                        VirtualizingPanel.IsVirtualizing="True"
+                        VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox
+                                    VerticalAlignment="Center"
+                                    Content="{Binding Display}"
+                                    IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Results (this run)">
+                <DataGrid
+                    x:Name="gridResults"
+                    AutoGenerateColumns="False"
+                    BorderThickness="1"
+                    CanUserAddRows="False"
+                    CanUserSortColumns="True"
+                    GridLinesVisibility="All"
+                    HeadersVisibility="Column"
+                    IsReadOnly="True"
+                    SelectionMode="Single"
+                    Style="{StaticResource DefDataGrid}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Binding="{Binding DateText}" Header="Date/time" SortMemberPath="Item.TestedAt" />
+                        <DataGridTextColumn Width="*" Binding="{Binding Remarks}" Header="Config" />
+                        <DataGridTextColumn Binding="{Binding SubRemarks}" Header="Subscription" />
+                        <DataGridTextColumn Binding="{Binding ConfigType}" Header="Type" />
+                        <DataGridTextColumn Binding="{Binding PingText}" Header="Ping (ms)" SortMemberPath="PingMs" />
+                        <DataGridTextColumn Binding="{Binding DownloadText}" Header="Down (Mbps)" SortMemberPath="DownloadMbps" />
+                        <DataGridTextColumn Binding="{Binding UploadText}" Header="Up (Mbps)" SortMemberPath="UploadMbps" />
+                        <DataGridTextColumn Binding="{Binding ExitIp}" Header="Exit IP" />
+                        <DataGridTextColumn Binding="{Binding Isp}" Header="ISP" />
+                        <DataGridTextColumn Binding="{Binding Country}" Header="Country" />
+                        <DataGridTextColumn Binding="{Binding Status}" Header="Status" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Header="History">
+                <DockPanel>
+                    <StackPanel
+                        Margin="{StaticResource Margin4}"
+                        DockPanel.Dock="Bottom"
+                        Orientation="Horizontal">
+                        <Button
+                            x:Name="btnDeleteHistory"
+                            MinWidth="130"
+                            Content="Delete selected"
+                            Style="{StaticResource DefButton}" />
+                        <Button
+                            x:Name="btnClearHistory"
+                            MinWidth="130"
+                            Margin="{StaticResource MarginLeftRight8}"
+                            Content="Clear history"
+                            Style="{StaticResource DefButton}" />
+                    </StackPanel>
+                    <DataGrid
+                        x:Name="gridHistory"
+                        AutoGenerateColumns="False"
+                        BorderThickness="1"
+                        CanUserAddRows="False"
+                        CanUserSortColumns="True"
+                        GridLinesVisibility="All"
+                        HeadersVisibility="Column"
+                        IsReadOnly="True"
+                        SelectionMode="Single"
+                        Style="{StaticResource DefDataGrid}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Binding="{Binding DateText}" Header="Date/time" SortMemberPath="Item.TestedAt" />
+                            <DataGridTextColumn Width="*" Binding="{Binding Remarks}" Header="Config" />
+                            <DataGridTextColumn Binding="{Binding SubRemarks}" Header="Subscription" />
+                            <DataGridTextColumn Binding="{Binding ConfigType}" Header="Type" />
+                            <DataGridTextColumn Binding="{Binding PingText}" Header="Ping (ms)" SortMemberPath="PingMs" />
+                            <DataGridTextColumn Binding="{Binding DownloadText}" Header="Down (Mbps)" SortMemberPath="DownloadMbps" />
+                            <DataGridTextColumn Binding="{Binding UploadText}" Header="Up (Mbps)" SortMemberPath="UploadMbps" />
+                            <DataGridTextColumn Binding="{Binding ExitIp}" Header="Exit IP" />
+                            <DataGridTextColumn Binding="{Binding Isp}" Header="ISP" />
+                            <DataGridTextColumn Binding="{Binding Country}" Header="Country" />
+                            <DataGridTextColumn Binding="{Binding Status}" Header="Status" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</base:WindowBase>
