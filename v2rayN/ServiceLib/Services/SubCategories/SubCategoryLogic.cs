@@ -112,11 +112,49 @@ public static class SubCategoryLogic
     public static void FillDisplay(IEnumerable<SubItem> subs, IReadOnlyList<SubCategoryItem> categories,
         bool uncategorizedCollapsed = false)
     {
+        var subList = subs as IReadOnlyList<SubItem> ?? subs.ToList();
         var byId = categories
             .Where(t => t.Id.IsNotEmpty())
             .GroupBy(t => t.Id)
             .ToDictionary(g => g.Key, g => g.First());
-        foreach (var sub in subs)
+
+        // SaeidN S32: alternating section shades. Only categories that
+        // actually have subscriptions in this list form a section, so
+        // parity is counted over those, in display order; Uncategorized
+        // (when present) is the section after the last category. The
+        // dropdown shade skips hidden categories (they form no section
+        // there); the settings shade counts them. A hidden category
+        // itself takes the shade it has in settings in both, so its
+        // pinned chip / the selected-group exception never looks
+        // unshaded next to a shaded neighbour.
+        var presentIds = subList
+            .Where(t => t.Id.IsNotEmpty() && !FavoritesLogic.IsFavoritesGroup(t.Id)
+                        && t.CategoryId.IsNotEmpty() && byId.ContainsKey(t.CategoryId!))
+            .Select(t => t.CategoryId!)
+            .ToHashSet();
+        var hasUncategorized = subList.Any(t =>
+            t.Id.IsNotEmpty() && !FavoritesLogic.IsFavoritesGroup(t.Id)
+            && (t.CategoryId.IsNullOrEmpty() || !byId.ContainsKey(t.CategoryId!)));
+        var shadeAll = new Dictionary<string, bool>();
+        var shadeVisible = new Dictionary<string, bool>();
+        var allIndex = 0;
+        var visibleIndex = 0;
+        foreach (var category in Ordered(categories))
+        {
+            if (!presentIds.Contains(category.Id))
+            {
+                continue;
+            }
+            shadeAll[category.Id] = allIndex++ % 2 == 1;
+            if (!category.Hidden)
+            {
+                shadeVisible[category.Id] = visibleIndex++ % 2 == 1;
+            }
+        }
+        var uncategorizedShadeAll = hasUncategorized && allIndex % 2 == 1;
+        var uncategorizedShadeVisible = hasUncategorized && visibleIndex % 2 == 1;
+
+        foreach (var sub in subList)
         {
             // SaeidN S28: the synthetic Favorites group sits headerless
             // beside "All" at the top, never in a category section.
@@ -126,6 +164,8 @@ public static class SubCategoryLogic
                 sub.CategorySort = AllGroupSort;
                 sub.CategoryHidden = false;
                 sub.CategoryCollapsed = false;
+                sub.CategoryShadeAlt = false;
+                sub.CategoryShadeAltAll = false;
             }
             else if (sub.CategoryId.IsNotEmpty() && byId.TryGetValue(sub.CategoryId!, out var category))
             {
@@ -133,6 +173,10 @@ public static class SubCategoryLogic
                 sub.CategorySort = category.Sort;
                 sub.CategoryHidden = category.Hidden;
                 sub.CategoryCollapsed = category.Collapsed;
+                sub.CategoryShadeAltAll = shadeAll.GetValueOrDefault(category.Id);
+                sub.CategoryShadeAlt = category.Hidden
+                    ? sub.CategoryShadeAltAll
+                    : shadeVisible.GetValueOrDefault(category.Id);
             }
             else
             {
@@ -140,6 +184,8 @@ public static class SubCategoryLogic
                 sub.CategorySort = UncategorizedSort;
                 sub.CategoryHidden = false;
                 sub.CategoryCollapsed = uncategorizedCollapsed;
+                sub.CategoryShadeAlt = uncategorizedShadeVisible;
+                sub.CategoryShadeAltAll = uncategorizedShadeAll;
             }
         }
     }

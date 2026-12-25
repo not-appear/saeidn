@@ -172,6 +172,52 @@ public class SubItem : INotifyPropertyChanged
         }
     }
 
+    // SaeidN S32: alternating section shade. Adjacent category sections
+    // in the subscription lists get two subtle background shades (base /
+    // slightly darker-or-lighter overlay, never distinct colours) so he
+    // can see where one category ends and the next begins among ~190
+    // subscriptions. Filled by SubCategoryLogic.FillDisplay; never
+    // stored. CategoryShadeAlt counts only sections the top dropdown
+    // shows (hidden categories excluded, so hiding "Suspended CF Subs"
+    // cannot leave two neighbouring visible sections the same shade);
+    // CategoryShadeAltAll counts every section, for subscription
+    // settings where hidden categories are shown too.
+    private bool _categoryShadeAlt;
+
+    [Ignore]
+    [JsonIgnore]
+    public bool CategoryShadeAlt
+    {
+        get => _categoryShadeAlt;
+        set
+        {
+            if (_categoryShadeAlt == value)
+            {
+                return;
+            }
+            _categoryShadeAlt = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CategoryShadeAlt)));
+        }
+    }
+
+    private bool _categoryShadeAltAll;
+
+    [Ignore]
+    [JsonIgnore]
+    public bool CategoryShadeAltAll
+    {
+        get => _categoryShadeAltAll;
+        set
+        {
+            if (_categoryShadeAltAll == value)
+            {
+                return;
+            }
+            _categoryShadeAltAll = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CategoryShadeAltAll)));
+        }
+    }
+
     // SaeidN S9: mirror/fallback URLs for this subscription (comma or
     // newline separated), tried when the primary URL fails or returns
     // garbage. Unlike MoreUrl (extra profiles appended), a mirror is an

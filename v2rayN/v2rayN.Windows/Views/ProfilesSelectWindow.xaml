@@ -98,6 +98,17 @@
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="{x:Type GroupItem}">
+                                                <!--  SaeidN S32: alternating category section shade (subtle grey overlay, readable in light and dark); selection/hover still paint on the item itself  -->
+                                                <Border>
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Items[0].CategoryShadeAlt}" Value="True">
+                                                                    <Setter Property="Background" Value="#14808080" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                 <!--  SaeidN S26: persisted collapse state  -->
                                                 <Expander
                                                     Collapsed="CategoryExpander_Collapsed"
@@ -111,6 +122,7 @@
                                                     </Expander.Header>
                                                     <ItemsPresenter Margin="12,0,0,0" />
                                                 </Expander>
+                                                </Border>
                                             </ControlTemplate>
                                         </Setter.Value>
                                     </Setter>
@@ -129,6 +141,23 @@
                             </GroupStyle.ContainerStyle>
                         </GroupStyle>
                     </ComboBox.GroupStyle>
+                    <!--  SaeidN S32: shade the rows of alternate categories too (in case the item template paints its own background); hover/selection triggers come after, so they still win  -->
+                    <ComboBox.ItemContainerStyle>
+                        <Style BasedOn="{StaticResource MaterialDesignComboBoxItemStyle}" TargetType="{x:Type ComboBoxItem}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CategoryShadeAlt}" Value="True">
+                                    <Setter Property="Background" Value="#14808080" />
+                                </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#26808080" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                                    <Setter Property="Foreground" Value="Black" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
                     </ComboBox>
 
                     <Button
