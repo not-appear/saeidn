@@ -8,78 +8,101 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
     Title="Speed test (download + upload)"
-    Width="980"
+    Width="1080"
     Height="720"
-    MinWidth="760"
+    MinWidth="820"
     MinHeight="560"
     x:TypeArguments="vms:SpeedTestViewModel"
     ShowInTaskbar="False"
     Style="{StaticResource WindowGlobal}"
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+    </Window.Resources>
     <DockPanel Margin="{StaticResource Margin8}">
-        <!--  SaeidN S32: scope + estimate first; nothing runs until Start  -->
+        <!--  SaeidN S33: no description/estimate clutter; mode buttons in
+              one abbreviated row, GO/STOP, live gauge back to zero.  -->
         <StackPanel DockPanel.Dock="Top">
-            <TextBlock
-                Margin="{StaticResource Margin4}"
-                Text="Short download + upload test through each config (about 4 s down, 3 s up, Cloudflare). Each config runs in its own short-lived test core; your current connection, TUN and system proxy are not touched. Results are saved in History with the full config, date/time, ping, exit IP, ISP and country, so runs stay comparable."
-                TextWrapping="Wrap" />
             <StackPanel Margin="{StaticResource Margin4}" Orientation="Horizontal">
                 <TextBlock
                     x:Name="txtGroup"
                     Margin="0,0,16,0"
                     FontWeight="Bold" />
                 <TextBlock x:Name="txtSelected" Opacity="0.8" />
+                <TextBlock
+                    x:Name="txtHistoryFilter"
+                    Margin="16,0,0,0"
+                    FontWeight="Bold"
+                    Foreground="#2563EB" />
             </StackPanel>
-            <StackPanel Margin="{StaticResource Margin4}" Orientation="Horizontal">
-                <RadioButton
-                    x:Name="rdoSelected"
-                    Margin="0,0,16,0"
-                    VerticalAlignment="Center"
-                    Content="Selected config"
-                    GroupName="Scope" />
-                <RadioButton
-                    x:Name="rdoAll"
-                    Margin="0,0,16,0"
-                    VerticalAlignment="Center"
-                    Content="All configs in this group (one by one)"
-                    GroupName="Scope" />
-                <RadioButton
-                    x:Name="rdoChoose"
-                    VerticalAlignment="Center"
-                    Content="Choose configs (checkboxes)"
-                    GroupName="Scope" />
-            </StackPanel>
-            <TextBlock
-                x:Name="txtEstimate"
-                Margin="{StaticResource Margin4}"
-                FontWeight="Bold"
-                TextWrapping="Wrap" />
             <Grid Margin="{StaticResource Margin4}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <RadioButton
+                    x:Name="rdoSelected"
+                    Grid.Column="0"
+                    Margin="0,0,14,0"
+                    VerticalAlignment="Center"
+                    Content="Selected"
+                    GroupName="Scope" />
+                <RadioButton
+                    x:Name="rdoAll"
+                    Grid.Column="1"
+                    Margin="0,0,14,0"
+                    VerticalAlignment="Center"
+                    Content="All in group"
+                    GroupName="Scope" />
+                <RadioButton
+                    x:Name="rdoChoose"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Content="Choose"
+                    GroupName="Scope" />
+                <StackPanel
+                    Grid.Column="4"
+                    Margin="0,0,14,0"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal">
+                    <TextBlock
+                        x:Name="txtGaugePhase"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        Opacity="0.75" />
+                    <TextBlock
+                        x:Name="txtGauge"
+                        MinWidth="110"
+                        VerticalAlignment="Center"
+                        FontSize="20"
+                        FontWeight="Bold"
+                        Text="— Mbps"
+                        TextAlignment="Right" />
+                </StackPanel>
                 <Button
                     x:Name="btnStart"
-                    Grid.Column="0"
-                    MinWidth="110"
-                    Content="▶ Start"
+                    Grid.Column="5"
+                    MinWidth="84"
+                    Content="▶ GO"
                     Style="{StaticResource DefButton}" />
                 <Button
                     x:Name="btnStop"
-                    Grid.Column="1"
-                    MinWidth="110"
+                    Grid.Column="6"
+                    MinWidth="84"
                     Margin="{StaticResource MarginLeftRight8}"
-                    Content="■ Stop"
+                    Content="■ STOP"
                     Style="{StaticResource DefButton}" />
-                <ProgressBar
-                    x:Name="progress"
-                    Grid.Column="2"
-                    Height="18"
-                    VerticalAlignment="Center" />
             </Grid>
+            <ProgressBar
+                x:Name="progress"
+                Height="10"
+                Margin="{StaticResource Margin4}" />
             <TextBlock
                 x:Name="txtStatus"
                 Margin="{StaticResource Margin4}"
@@ -89,7 +112,7 @@
         <!--  Full spec of the selected result/history row  -->
         <TextBox
             x:Name="txtDetail"
-            Height="150"
+            Height="130"
             Margin="{StaticResource Margin4}"
             DockPanel.Dock="Bottom"
             FontFamily="Consolas"
@@ -135,18 +158,71 @@
                         Margin="{StaticResource Margin4}"
                         VirtualizingPanel.IsVirtualizing="True"
                         VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="BorderThickness" Value="2" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                        <Setter Property="Background" Value="#4022C55E" />
+                                        <Setter Property="BorderBrush" Value="#16A34A" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <CheckBox
-                                    VerticalAlignment="Center"
-                                    Content="{Binding Display}"
-                                    IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                                <DockPanel>
+                                    <Button
+                                        Margin="4,0,0,0"
+                                        Padding="8,1"
+                                        VerticalAlignment="Center"
+                                        Click="PickSetActive_Click"
+                                        Content="Set active"
+                                        DockPanel.Dock="Right"
+                                        Style="{StaticResource DefButton}"
+                                        Tag="{Binding}" />
+                                    <Button
+                                        Width="34"
+                                        Margin="4,0,0,0"
+                                        Padding="0"
+                                        VerticalAlignment="Center"
+                                        Background="Transparent"
+                                        BorderBrush="Transparent"
+                                        Click="PickStar_Click"
+                                        Content="{Binding StarText}"
+                                        DockPanel.Dock="Right"
+                                        FontSize="16"
+                                        Foreground="#F59E0B"
+                                        Tag="{Binding}"
+                                        ToolTip="Add to Favorites / Remove from Favorites" />
+                                    <Border
+                                        Margin="6,0,0,0"
+                                        Padding="6,1"
+                                        VerticalAlignment="Center"
+                                        Background="#16A34A"
+                                        CornerRadius="8"
+                                        DockPanel.Dock="Right"
+                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVisConverter}}">
+                                        <TextBlock
+                                            FontSize="11"
+                                            FontWeight="Bold"
+                                            Foreground="White"
+                                            Text="Active" />
+                                    </Border>
+                                    <CheckBox
+                                        VerticalAlignment="Center"
+                                        Content="{Binding Display}"
+                                        IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                                </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </DockPanel>
             </TabItem>
-            <TabItem Header="Results (this run)">
+            <TabItem x:Name="tabResults" Header="Results (this run)">
                 <DataGrid
                     x:Name="gridResults"
                     AutoGenerateColumns="False"
@@ -158,11 +234,85 @@
                     IsReadOnly="True"
                     SelectionMode="Single"
                     Style="{StaticResource DefDataGrid}">
+                    <DataGrid.RowStyle>
+                        <Style BasedOn="{StaticResource MaterialDesignDataGridRow}" TargetType="DataGridRow">
+                            <Setter Property="BorderThickness" Value="2" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                    <Setter Property="Background" Value="#4022C55E" />
+                                    <Setter Property="BorderBrush" Value="#16A34A" />
+                                    <Setter Property="FontWeight" Value="Bold" />
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsActive}" Value="True" />
+                                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="#5922C55E" />
+                                    <Setter Property="BorderBrush" Value="#2563EB" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
                     <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="40" CanUserSort="False" Header="★">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button
+                                        Padding="0"
+                                        Background="Transparent"
+                                        BorderBrush="Transparent"
+                                        Click="RowStar_Click"
+                                        Content="{Binding StarText}"
+                                        FontSize="16"
+                                        Foreground="#F59E0B"
+                                        Tag="{Binding}"
+                                        ToolTip="Add to Favorites / Remove from Favorites" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="86" CanUserSort="False" Header="">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Border
+                                            Padding="6,1"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Background="#16A34A"
+                                            CornerRadius="8"
+                                            Visibility="{Binding IsActive, Converter={StaticResource BoolToVisConverter}}">
+                                            <TextBlock
+                                                FontSize="11"
+                                                FontWeight="Bold"
+                                                Foreground="White"
+                                                Text="Active" />
+                                        </Border>
+                                        <Button
+                                            Padding="6,1"
+                                            Click="RowSetActive_Click"
+                                            Content="Set active"
+                                            Tag="{Binding}">
+                                            <Button.Style>
+                                                <Style BasedOn="{StaticResource DefButton}" TargetType="Button">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Binding="{Binding DateText}" Header="Date/time" SortMemberPath="Item.TestedAt" />
                         <DataGridTextColumn Width="*" Binding="{Binding Remarks}" Header="Config" />
                         <DataGridTextColumn Binding="{Binding SubRemarks}" Header="Subscription" />
-                        <DataGridTextColumn Binding="{Binding ConfigType}" Header="Type" />
+                        <DataGridTextColumn Binding="{Binding ConnectedNetwork}" Header="Network" />
+                        <DataGridTextColumn Binding="{Binding ScoreText}" Header="Score" SortMemberPath="Score" />
                         <DataGridTextColumn Binding="{Binding PingText}" Header="Ping (ms)" SortMemberPath="PingMs" />
                         <DataGridTextColumn Binding="{Binding DownloadText}" Header="Down (Mbps)" SortMemberPath="DownloadMbps" />
                         <DataGridTextColumn Binding="{Binding UploadText}" Header="Up (Mbps)" SortMemberPath="UploadMbps" />
@@ -173,8 +323,29 @@
                     </DataGrid.Columns>
                 </DataGrid>
             </TabItem>
-            <TabItem Header="History">
+            <TabItem x:Name="tabHistory" Header="History">
                 <DockPanel>
+                    <StackPanel
+                        Margin="{StaticResource Margin4}"
+                        DockPanel.Dock="Top"
+                        Orientation="Horizontal">
+                        <TextBlock
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            Text="Network:" />
+                        <ComboBox
+                            x:Name="cmbNetworkFilter"
+                            MinWidth="180"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource MaterialDesignFilledComboBox}" />
+                        <Button
+                            x:Name="btnSortBest"
+                            MinWidth="120"
+                            Margin="{StaticResource MarginLeftRight8}"
+                            Content="Best overall"
+                            Style="{StaticResource DefButton}"
+                            ToolTip="Sort by composite score (download + upload + ping)" />
+                    </StackPanel>
                     <StackPanel
                         Margin="{StaticResource Margin4}"
                         DockPanel.Dock="Bottom"
@@ -190,6 +361,13 @@
                             Margin="{StaticResource MarginLeftRight8}"
                             Content="Clear history"
                             Style="{StaticResource DefButton}" />
+                        <TextBlock
+                            x:Name="txtScoreCaption"
+                            Margin="16,0,0,0"
+                            VerticalAlignment="Center"
+                            FontSize="11"
+                            Opacity="0.75"
+                            TextWrapping="Wrap" />
                     </StackPanel>
                     <DataGrid
                         x:Name="gridHistory"
@@ -202,11 +380,85 @@
                         IsReadOnly="True"
                         SelectionMode="Single"
                         Style="{StaticResource DefDataGrid}">
+                        <DataGrid.RowStyle>
+                            <Style BasedOn="{StaticResource MaterialDesignDataGridRow}" TargetType="DataGridRow">
+                                <Setter Property="BorderThickness" Value="2" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                        <Setter Property="Background" Value="#4022C55E" />
+                                        <Setter Property="BorderBrush" Value="#16A34A" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsActive}" Value="True" />
+                                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Background" Value="#5922C55E" />
+                                        <Setter Property="BorderBrush" Value="#2563EB" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
                         <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="40" CanUserSort="False" Header="★">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button
+                                            Padding="0"
+                                            Background="Transparent"
+                                            BorderBrush="Transparent"
+                                            Click="RowStar_Click"
+                                            Content="{Binding StarText}"
+                                            FontSize="16"
+                                            Foreground="#F59E0B"
+                                            Tag="{Binding}"
+                                            ToolTip="Add to Favorites / Remove from Favorites" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="86" CanUserSort="False" Header="">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Border
+                                                Padding="6,1"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Background="#16A34A"
+                                                CornerRadius="8"
+                                                Visibility="{Binding IsActive, Converter={StaticResource BoolToVisConverter}}">
+                                                <TextBlock
+                                                    FontSize="11"
+                                                    FontWeight="Bold"
+                                                    Foreground="White"
+                                                    Text="Active" />
+                                            </Border>
+                                            <Button
+                                                Padding="6,1"
+                                                Click="RowSetActive_Click"
+                                                Content="Set active"
+                                                Tag="{Binding}">
+                                                <Button.Style>
+                                                    <Style BasedOn="{StaticResource DefButton}" TargetType="Button">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Binding="{Binding DateText}" Header="Date/time" SortMemberPath="Item.TestedAt" />
                             <DataGridTextColumn Width="*" Binding="{Binding Remarks}" Header="Config" />
                             <DataGridTextColumn Binding="{Binding SubRemarks}" Header="Subscription" />
-                            <DataGridTextColumn Binding="{Binding ConfigType}" Header="Type" />
+                            <DataGridTextColumn Binding="{Binding ConnectedNetwork}" Header="Network" />
+                            <DataGridTextColumn Binding="{Binding ScoreText}" Header="Score" SortMemberPath="Score" />
                             <DataGridTextColumn Binding="{Binding PingText}" Header="Ping (ms)" SortMemberPath="PingMs" />
                             <DataGridTextColumn Binding="{Binding DownloadText}" Header="Down (Mbps)" SortMemberPath="DownloadMbps" />
                             <DataGridTextColumn Binding="{Binding UploadText}" Header="Up (Mbps)" SortMemberPath="UploadMbps" />

@@ -23,6 +23,14 @@ internal static class Program
             // Parse command based on first argument
             switch (args[0].ToLowerInvariant())
             {
+                case "selfupdate":
+                    // SaeidN S33: apply a verified in-app update
+                    if (args.Length > 1)
+                    {
+                        SelfUpdate.Run(args[1]);
+                    }
+                    break;
+
                 case "rebootas":
                     // Handle application restart
                     HandleRebootAsync();

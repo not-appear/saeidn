@@ -41,16 +41,51 @@
                 Content="{x:Static resx:ResUI.menuCheckOnly}"
                 Style="{StaticResource DefButton}" />
 
+            <!--  SaeidN S33: bottom button updates everything selected together  -->
             <Button
                 x:Name="btnCheckUpdate"
-                MinWidth="100"
+                MinWidth="170"
                 Margin="{StaticResource Margin8}"
-                Content="{x:Static resx:ResUI.menuCheckAndUpdate}"
+                Content="Update all selected"
                 IsDefault="True"
-                Style="{StaticResource DefButton}" />
+                Style="{StaticResource DefButton}"
+                ToolTip="Update SaeidN and every ticked core together, in the app" />
         </StackPanel>
 
         <StackPanel>
+            <!--  SaeidN S33: full in-app SaeidN update with progress  -->
+            <Border
+                Margin="{StaticResource Margin8}"
+                Padding="{StaticResource Margin8}"
+                BorderBrush="#16A34A"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel>
+                    <DockPanel>
+                        <Button
+                            x:Name="btnSelfUpdate"
+                            MinWidth="190"
+                            Content="Check &amp; update SaeidN"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource DefButton}"
+                            ToolTip="Download, verify, install and relaunch SaeidN from not-appear/saeidn — no manual steps" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontWeight="Bold"
+                            Text="SaeidN app update" />
+                    </DockPanel>
+                    <TextBlock
+                        x:Name="txtSelfUpdateStatus"
+                        Margin="0,6,0,0"
+                        TextWrapping="Wrap" />
+                    <ProgressBar
+                        x:Name="progressSelfUpdate"
+                        Height="12"
+                        Margin="0,6,0,0"
+                        Maximum="100"
+                        Minimum="0" />
+                </StackPanel>
+            </Border>
             <ListView
                 x:Name="lstCheckUpdates"
                 BorderThickness="1"
@@ -77,6 +112,7 @@
                                     <ColumnDefinition Width="2*" />
                                     <ColumnDefinition Width="1.5*" />
                                     <ColumnDefinition Width="2.5*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <ToggleButton
                                     x:Name="togAutoRefresh"
@@ -114,6 +150,17 @@
                                     Style="{StaticResource ListItemSubTitle}"
                                     Text="{Binding Remarks}"
                                     TextWrapping="WrapWithOverflow" />
+                                <!--  SaeidN S33: this row's own Update button  -->
+                                <Button
+                                    Grid.Column="4"
+                                    MinWidth="76"
+                                    Margin="{StaticResource Margin8}"
+                                    VerticalAlignment="Center"
+                                    Click="RowUpdate_Click"
+                                    Content="Update"
+                                    Style="{StaticResource DefButton}"
+                                    Tag="{Binding}"
+                                    ToolTip="Update only this one, in the app" />
                             </Grid>
                         </Border>
                     </DataTemplate>

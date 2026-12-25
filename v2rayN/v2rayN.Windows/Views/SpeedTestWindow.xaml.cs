@@ -3,7 +3,7 @@ using System.Windows.Data;
 
 namespace v2rayN.Views;
 
-// SaeidN S32: Speed Test window (download + upload through a config).
+// SaeidN S32/S33: Speed Test window (download + upload through a config).
 // Bindings are set from code-behind like the other SaeidN windows, so
 // nothing depends on a DataContext that is never set.
 public partial class SpeedTestWindow
@@ -24,6 +24,12 @@ public partial class SpeedTestWindow
         {
             txtGroup.Text = ViewModel.GroupLabel;
             txtSelected.Text = ViewModel.SelectedLabel;
+            txtHistoryFilter.Text = ViewModel.HistoryFilterLabel;
+            txtScoreCaption.Text = ViewModel.ScoreCaption;
+            if (ViewModel.HistoryFilterActive)
+            {
+                tabs.SelectedItem = tabHistory;
+            }
             switch (ViewModel.SelectedScope)
             {
                 case SpeedTestViewModel.Scope.AllInGroup:
@@ -37,7 +43,12 @@ public partial class SpeedTestWindow
                     break;
             }
 
-            this.OneWayBind(ViewModel, vm => vm.EstimateText, v => v.txtEstimate.Text)
+            this.OneWayBind(ViewModel, vm => vm.GaugeText, v => v.txtGauge.Text)
+                .DisposeWith(disposables);
+            this.OneWayBind(ViewModel, vm => vm.GaugePhase, v => v.txtGaugePhase.Text)
+                .DisposeWith(disposables);
+            cmbNetworkFilter.ItemsSource = ViewModel.NetworkOptions;
+            this.Bind(ViewModel, vm => vm.NetworkFilter, v => v.cmbNetworkFilter.SelectedItem)
                 .DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.StatusText, v => v.txtStatus.Text)
                 .DisposeWith(disposables);
@@ -66,6 +77,8 @@ public partial class SpeedTestWindow
                 .DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.ClearHistoryCmd, v => v.btnClearHistory)
                 .DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.SortBestCmd, v => v.btnSortBest)
+                .DisposeWith(disposables);
 
             // Checkbox picker with a text filter over the current group.
             var pickView = new CollectionViewSource { Source = ViewModel.PickRows };
@@ -92,6 +105,39 @@ public partial class SpeedTestWindow
             }).DisposeWith(disposables);
         });
         WindowsUtils.SetDarkBorder(this, ConfigTextHandler.Config.UiItem.CurrentTheme);
+    }
+
+    // S33: star / Set active on Results, History and Choose rows.
+    private void RowStar_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SpeedTestViewModel.HistoryRow row })
+        {
+            ViewModel?.ToggleFavoriteRowCmd.Execute(row).Subscribe();
+        }
+    }
+
+    private void RowSetActive_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SpeedTestViewModel.HistoryRow row })
+        {
+            ViewModel?.SetActiveRowCmd.Execute(row).Subscribe();
+        }
+    }
+
+    private void PickStar_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SpeedTestViewModel.PickRow row })
+        {
+            ViewModel?.ToggleFavoritePickCmd.Execute(row).Subscribe();
+        }
+    }
+
+    private void PickSetActive_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SpeedTestViewModel.PickRow row })
+        {
+            ViewModel?.SetActivePickCmd.Execute(row).Subscribe();
+        }
     }
 
     private void SetScope(SpeedTestViewModel.Scope scope)
