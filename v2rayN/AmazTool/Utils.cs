@@ -46,7 +46,10 @@ internal class Utils
             : StringComparison.Ordinal;
     }
 
-    public static string V2rayN => "PattN";
+    // SaeidN S33: the app executable is SaeidN.exe (this still said
+    // "PattN", so the legacy upgrade path relaunched nothing).
+    public static string V2rayN =>
+        File.Exists(GetPath("SaeidN.exe")) ? "SaeidN" : "PattN";
 
     public static void StartV2RayN()
     {

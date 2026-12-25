@@ -42,6 +42,7 @@ public partial class ProfilesView
         // SaeidN S32: download+upload speed test window.
         menuSpeedTestWindow.Click += MenuSpeedTestWindow_Click;
         btnSpeedTestWindow.Click += MenuSpeedTestWindow_Click;
+        menuSpeedTestHistory.Click += MenuSpeedTestHistory_Click;
 
         if (_config.UiItem.EnableDragDropSort)
         {
@@ -335,6 +336,8 @@ public partial class ProfilesView
         menuToggleFavorite.Header = rows.Count > 0 && rows.All(t => t.IsFavorite)
             ? "☆ Remove from Favorites"
             : "★ Add to Favorites";
+        // S33: per-config speed history only when the config has any.
+        menuSpeedTestHistory.IsEnabled = rows.Count == 1 && rows[0].HasSpeedTest;
     }
 
     private void menuSelectAll_Click(object sender, RoutedEventArgs e)
@@ -457,10 +460,25 @@ public partial class ProfilesView
             name => ViewModel.CreateAndAssignSubCategoryAsync(sub, name));
     }
 
-    // SaeidN S32: open the speed test window for the current group and
-    // selection. The grid multi-selection pre-ticks the checkbox list;
-    // nothing is tested until he presses Start there (estimate first).
+    // SaeidN S32/S33: open the speed test window for the current group
+    // and selection. The grid multi-selection pre-ticks the checkbox
+    // list; nothing is tested until he presses GO there. Star/Set
+    // active inside the window go through this view model, so guards,
+    // reload and the active marker behave exactly like the main list.
     private async void MenuSpeedTestWindow_Click(object sender, RoutedEventArgs e)
+        => await OpenSpeedTestWindowAsync(historyFilterIndexId: null);
+
+    // S33: right-click a config with the "Speed" mark -> its history.
+    private async void MenuSpeedTestHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var id = ViewModel?.SelectedProfile?.IndexId;
+        if (id.IsNotEmpty())
+        {
+            await OpenSpeedTestWindowAsync(id);
+        }
+    }
+
+    private async Task OpenSpeedTestWindowAsync(string? historyFilterIndexId)
     {
         if (ViewModel == null)
         {
@@ -471,14 +489,20 @@ public partial class ProfilesView
             .Where(t => t?.IndexId.IsNotEmpty() == true)
             .Select(t => t.IndexId)
             .ToList();
+        var profiles = ViewModel;
         var viewModel = new SpeedTestViewModel(
             sub?.Id ?? string.Empty,
             sub?.Remarks ?? string.Empty,
             sub?.ServerCount ?? ViewModel.ProfileItems.Count,
             ViewModel.SelectedProfile?.IndexId,
             ViewModel.SelectedProfile?.Remarks ?? string.Empty,
-            preselected);
+            preselected,
+            historyFilterIndexId,
+            setActiveAsync: id => profiles.SetDefaultServer(id),
+            setFavoriteAsync: (id, fav) => profiles.SetFavoriteByIdAsync(id, fav));
         await AppManager.Instance.WindowDialog.ShowDialogAsync(viewModel);
+        // S33: "Speed" marks / stars / active pill may have changed.
+        await ViewModel.RefreshServers();
     }
 
     private async void MenuManageCategories_Click(object sender, RoutedEventArgs e)

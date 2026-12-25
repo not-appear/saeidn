@@ -38,6 +38,11 @@ public class SpeedTestHistoryItem
     public long DownloadBytes { get; set; }
     public long UploadBytes { get; set; }
 
+    // SaeidN S33: the connected (underlying, non-tunnel) network at
+    // test time — "Wi-Fi (SSID)", "Ethernet", "Mobile broadband", …
+    // Empty on pre-S33 rows. History can be filtered by it.
+    public string ConnectedNetwork { get; set; } = string.Empty;
+
     public string ExitIp { get; set; } = string.Empty;
     public string Isp { get; set; } = string.Empty;
     public string Country { get; set; } = string.Empty;
