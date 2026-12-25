@@ -42,3 +42,4 @@ global using ServiceLib.ViewModels; // SaeidN S21
 global using ServiceLib.Services.CoreConfig;
 global using ServiceLib.Services.Statistics;
 global using SQLite;
+global using ServiceLib.Services.SpeedTest; // SaeidN S32

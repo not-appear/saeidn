@@ -39,6 +39,9 @@ public partial class ProfilesView
         // SaeidN S28: Favorites menu header follows the selection.
         lstProfiles.ContextMenuOpening += LstProfiles_ContextMenuOpening;
         menuManageCategories.Click += MenuManageCategories_Click;
+        // SaeidN S32: download+upload speed test window.
+        menuSpeedTestWindow.Click += MenuSpeedTestWindow_Click;
+        btnSpeedTestWindow.Click += MenuSpeedTestWindow_Click;
 
         if (_config.UiItem.EnableDragDropSort)
         {
@@ -452,6 +455,30 @@ public partial class ProfilesView
             sub,
             categoryId => ViewModel.AssignSubCategoryAsync(sub, categoryId),
             name => ViewModel.CreateAndAssignSubCategoryAsync(sub, name));
+    }
+
+    // SaeidN S32: open the speed test window for the current group and
+    // selection. The grid multi-selection pre-ticks the checkbox list;
+    // nothing is tested until he presses Start there (estimate first).
+    private async void MenuSpeedTestWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel == null)
+        {
+            return;
+        }
+        var sub = ViewModel.SelectedSub;
+        var preselected = (ViewModel.SelectedProfiles ?? [])
+            .Where(t => t?.IndexId.IsNotEmpty() == true)
+            .Select(t => t.IndexId)
+            .ToList();
+        var viewModel = new SpeedTestViewModel(
+            sub?.Id ?? string.Empty,
+            sub?.Remarks ?? string.Empty,
+            sub?.ServerCount ?? ViewModel.ProfileItems.Count,
+            ViewModel.SelectedProfile?.IndexId,
+            ViewModel.SelectedProfile?.Remarks ?? string.Empty,
+            preselected);
+        await AppManager.Instance.WindowDialog.ShowDialogAsync(viewModel);
     }
 
     private async void MenuManageCategories_Click(object sender, RoutedEventArgs e)
