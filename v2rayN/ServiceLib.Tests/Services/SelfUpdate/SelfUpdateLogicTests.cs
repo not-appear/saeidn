@@ -202,4 +202,64 @@ public class SelfUpdateLogicTests
         await parsed.TunWasOn.Should().BeTrue();
         await (SelfUpdateLogic.UpdateManifest.FromJson("junk") == null).Should().BeTrue();
     }
+
+    // S35 regression (S33->S34 silent failure): the updater launch
+    // must carry two separate arguments, and AmazTool must also
+    // understand the single-argument form the broken launcher made.
+    [Test]
+    public async Task UpdaterLaunch_ArgumentListAndLegacySingleArg()
+    {
+        var info = SelfUpdateLogic.CreateUpdaterStartInfo(
+            @"C:\Saeid N\guiTemps\AmazTool-update.exe",
+            @"C:\Saeid N\guiTemps\SaeidN-update-8.0.6-S35.json",
+            @"C:\Saeid N");
+        await info.ArgumentList.Count.Should().BeEqualTo(2);
+        await info.ArgumentList[0].Should().BeEqualTo("selfupdate");
+        await info.ArgumentList[1]
+            .Should().BeEqualTo(@"C:\Saeid N\guiTemps\SaeidN-update-8.0.6-S35.json");
+        await info.UseShellExecute.Should().BeFalse();
+
+        var legacy = SelfUpdateLogic.NormalizeUpdaterArgs(
+            [@"selfupdate C:\Saeid N\guiTemps\SaeidN-update-8.0.6-S34.json"]);
+        await legacy.Length.Should().BeEqualTo(2);
+        await legacy[0].Should().BeEqualTo("selfupdate");
+        await legacy[1]
+            .Should().BeEqualTo(@"C:\Saeid N\guiTemps\SaeidN-update-8.0.6-S34.json");
+
+        var normal = SelfUpdateLogic.NormalizeUpdaterArgs(["selfupdate", "m.json"]);
+        await normal.Length.Should().BeEqualTo(2);
+        var other = SelfUpdateLogic.NormalizeUpdaterArgs(["rebootas"]);
+        await other.Length.Should().BeEqualTo(1);
+    }
+
+    [Test]
+    public async Task ApplyUpdate_LockedFileRenamedAside()
+    {
+        var dir = TempDir();
+        try
+        {
+            var install = Path.Combine(dir, "install");
+            Directory.CreateDirectory(Path.Combine(install, "bin", "xray"));
+            await File.WriteAllTextAsync(Path.Combine(install, "SaeidN.exe"), "old-app");
+            var corePath = Path.Combine(install, "bin", "xray", "xray.exe");
+            await File.WriteAllTextAsync(corePath, "old-core");
+
+            var zip = MakeZip(dir,
+                ("SaeidN-windows-64/SaeidN.exe", "new-app"),
+                ("SaeidN-windows-64/AmazTool.exe", "new-updater"),
+                ("SaeidN-windows-64/bin/xray/xray.exe", "new-core"));
+
+            // Hold the core file locked like a running orphan core.
+            using var locked = new FileStream(
+                corePath, FileMode.Open, FileAccess.Read, FileShare.None);
+            var result = SelfUpdateLogic.ApplyUpdate(
+                zip, install, Path.Combine(dir, "backup"));
+            await result.Success.Should().BeTrue();
+            await (await File.ReadAllTextAsync(corePath)).Should().BeEqualTo("new-core");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }

@@ -7,6 +7,9 @@ internal static class Program
     {
         try
         {
+            // S35: accept the single-argument form the broken
+            // S33/S34 launcher produced ("selfupdate <manifest>").
+            args = SaeidN.SelfUpdate.SelfUpdateLogic.NormalizeUpdaterArgs(args);
             // If no arguments are provided, display usage guidelines and exit
             if (args.Length == 0)
             {

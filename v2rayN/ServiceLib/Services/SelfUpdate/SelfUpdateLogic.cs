@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -27,6 +28,54 @@ public static class SelfUpdateLogic
     public const string RepoName = "saeidn";
     public const string LatestReleaseApiUrl =
         "https://api.github.com/repos/not-appear/saeidn/releases/latest";
+
+    // S35 fix (S33->S34 failure): the updater must be launched with
+    // a real argument LIST. S33 passed one pre-quoted string
+    // (selfupdate "<manifest>") through a helper that quoted the
+    // whole string again, so Windows delivered ONE argument
+    // (selfupdate <manifest>), AmazTool fell into its legacy
+    // upgrade path, waited 5 s, found no such file and closed —
+    // the app stayed on the old version. ArgumentList quoting is
+    // handled by .NET per argument, spaces included.
+    public static ProcessStartInfo CreateUpdaterStartInfo(
+        string updaterPath, string manifestPath, string workingDirectory)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = updaterPath,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = false,
+        };
+        startInfo.ArgumentList.Add("selfupdate");
+        startInfo.ArgumentList.Add(manifestPath);
+        return startInfo;
+    }
+
+    // Defensive parse in AmazTool: also accept the single-argument
+    // form the broken S33/S34 launcher produced
+    // ("selfupdate <manifest path>"), so a new AmazTool launched
+    // the old way still applies the update instead of silently
+    // doing nothing.
+    public static string[] NormalizeUpdaterArgs(string[] args)
+    {
+        if (args.Length == 1)
+        {
+            var single = args[0].Trim();
+            const string command = "selfupdate";
+            if (single.Length > command.Length
+                && single.StartsWith(command, StringComparison.OrdinalIgnoreCase)
+                && char.IsWhiteSpace(single[command.Length]))
+            {
+                var manifest = single[command.Length..].Trim().Trim('"');
+                if (manifest.Length > 0)
+                {
+                    return [command, manifest];
+                }
+            }
+        }
+        return args;
+    }
 
     public sealed record ReleaseAsset(
         string Name, string DownloadUrl, long Size, string? Sha256);
@@ -446,7 +495,12 @@ public static class SelfUpdateLogic
 
     private static void ExtractWithRetry(ZipArchiveEntry entry, string target)
     {
-        // A just-exited core may hold a bin/ file for a moment.
+        // A just-exited core (or an orphan core still in the tray)
+        // may hold a bin/ file. Retry briefly, then rename the
+        // locked file aside — Windows allows renaming a running
+        // executable — and extract fresh; the renamed copy is
+        // deleted best-effort (a leftover *.saeidn-old-* file is
+        // harmless and swept on the next update).
         Exception? last = null;
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -460,6 +514,23 @@ public static class SelfUpdateLogic
                 last = ex;
                 Thread.Sleep(500 * (attempt + 1));
             }
+        }
+        if (File.Exists(target))
+        {
+            var aside = target + ".saeidn-old-" + Guid.NewGuid().ToString("N")[..8];
+            File.Move(target, aside);
+            try
+            {
+                entry.ExtractToFile(target, overwrite: false);
+            }
+            catch
+            {
+                // Put the original back so rollback sees a whole file.
+                try { File.Move(aside, target); } catch { }
+                throw;
+            }
+            try { File.Delete(aside); } catch { }
+            return;
         }
         throw last ?? new IOException($"Could not write {target}");
     }
