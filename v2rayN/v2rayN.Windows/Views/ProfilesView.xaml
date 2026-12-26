@@ -567,7 +567,7 @@
                                 <Setter Property="BorderBrush" Value="#16A34A" />
                                 <Setter Property="FontWeight" Value="Bold" />
                             </DataTrigger>
-                            <!--  Selected + active: green fill stays, blue
+                            <!--  Selected + active: green fill stays, neutral
                                   border shows the selection  -->
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
@@ -575,7 +575,7 @@
                                     <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
                                 </MultiDataTrigger.Conditions>
                                 <Setter Property="Background" Value="#4022C55E" />
-                                <Setter Property="BorderBrush" Value="#2563EB" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignBody}" />
                             </MultiDataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -612,7 +612,7 @@
                         <Style.Triggers>
                             <!--  S33: active cells carry the green fill + bold;
                                   selection alone is the blue fill; both together
-                                  keep green (row border turns blue)  -->
+                                  keep green (row border turns neutral)  -->
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
                                 <Setter Property="Background" Value="#4022C55E" />
                                 <Setter Property="FontWeight" Value="Bold" />
@@ -806,6 +806,8 @@
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsActive}" Value="True">
                                         <Setter Property="FontWeight" Value="Bold" />
+                                        <!-- S35: green delay on the green active fill was unreadable -->
+                                        <Setter Property="Foreground" Value="{DynamicResource MaterialDesignBody}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>

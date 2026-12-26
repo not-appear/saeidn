@@ -250,7 +250,7 @@
                                         <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
                                     </MultiDataTrigger.Conditions>
                                     <Setter Property="Background" Value="#5922C55E" />
-                                    <Setter Property="BorderBrush" Value="#2563EB" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignBody}" />
                                 </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -396,7 +396,7 @@
                                             <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
                                         </MultiDataTrigger.Conditions>
                                         <Setter Property="Background" Value="#5922C55E" />
-                                        <Setter Property="BorderBrush" Value="#2563EB" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignBody}" />
                                     </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
