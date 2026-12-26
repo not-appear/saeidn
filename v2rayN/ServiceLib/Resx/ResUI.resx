@@ -2927,6 +2927,7 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   </data>
   <data name="MsgMuxMinStreamsIgnored" xml:space="preserve">
     <value>MUX uses max_streams mode, min_streams ({0}) will be ignored</value>
+  </data>
   <data name="TbSmartSelect" xml:space="preserve">
     <value>Smart select</value>
   </data>
