@@ -249,9 +249,10 @@ public class SelfUpdateLogicTests
                 ("SaeidN-windows-64/AmazTool.exe", "new-updater"),
                 ("SaeidN-windows-64/bin/xray/xray.exe", "new-core"));
 
-            // Hold the core file locked like a running orphan core.
+            // Hold the core like a running orphan core: readable and
+            // copyable, but not overwritable in place.
             using var locked = new FileStream(
-                corePath, FileMode.Open, FileAccess.Read, FileShare.None);
+                corePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             var result = SelfUpdateLogic.ApplyUpdate(
                 zip, install, Path.Combine(dir, "backup"));
             await result.Success.Should().BeTrue();

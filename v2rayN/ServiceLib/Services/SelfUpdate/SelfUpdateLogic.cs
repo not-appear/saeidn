@@ -382,7 +382,7 @@ public static class SelfUpdateLogic
                         var backupPath = Path.Combine(backupDir,
                             file.RelativePath.Replace('/', Path.DirectorySeparatorChar));
                         Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
-                        File.Copy(target, backupPath, overwrite: true);
+                        CopyWithSharing(target, backupPath);
                         overwritten.Add(file.RelativePath);
                     }
                     else
@@ -482,7 +482,7 @@ public static class SelfUpdateLogic
                 if (File.Exists(backupPath))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(backupPath, target, overwrite: true);
+                    CopyWithSharing(backupPath, target);
                 }
             }
             catch (Exception ex)
@@ -491,6 +491,18 @@ public static class SelfUpdateLogic
             }
         }
         return errors.Count == 0 ? null : string.Join("; ", errors);
+    }
+
+    // Copy even when the source is a running executable/core:
+    // open it sharing read/write/delete instead of File.Copy's
+    // stricter defaults, so backing up a locked bin/ file works.
+    private static void CopyWithSharing(string source, string destination)
+    {
+        using var input = new FileStream(source, FileMode.Open,
+            FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var output = new FileStream(destination, FileMode.Create,
+            FileAccess.Write, FileShare.None);
+        input.CopyTo(output);
     }
 
     private static void ExtractWithRetry(ZipArchiveEntry entry, string target)
