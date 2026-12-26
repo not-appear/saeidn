@@ -15,11 +15,42 @@ internal static class SelfUpdate
 {
     public static void Run(string manifestPath)
     {
+        var (success, logPath) = RunInner(manifestPath);
+        if (!success)
+        {
+            // S35: a failed update must never vanish silently (the
+            // S33->S34 failure closed in seconds with no trace the
+            // user could see). Keep the window open with the log
+            // location until he presses a key.
+            Console.WriteLine();
+            Console.WriteLine("SaeidN update did NOT complete; the previous version was kept.");
+            if (logPath != null)
+            {
+                Console.WriteLine($"Diagnostic log: {logPath}");
+            }
+            if (!Console.IsInputRedirected)
+            {
+                Console.WriteLine("Press any key to close this window…");
+                try { Console.ReadKey(intercept: true); } catch { }
+            }
+        }
+    }
+
+    private static (bool Success, string? LogPath) RunInner(string manifestPath)
+    {
         var logLines = new List<string>();
+        string? logPath = null;
         void Log(string text)
         {
             Console.WriteLine(text);
-            logLines.Add($"{DateTime.Now:yyyy/MM/dd HH:mm:ss} {text}");
+            var line = $"{DateTime.Now:yyyy/MM/dd HH:mm:ss} {text}";
+            logLines.Add(line);
+            // Flush incrementally so the log survives even if this
+            // window is closed mid-update.
+            if (logPath != null)
+            {
+                try { File.AppendAllLines(logPath, [line]); } catch { }
+            }
         }
 
         SelfUpdateLogic.UpdateManifest? manifest = null;
@@ -32,7 +63,20 @@ internal static class SelfUpdate
                 || string.IsNullOrWhiteSpace(manifest.InstallDir))
             {
                 Log("Self-update manifest is invalid; nothing was changed.");
-                return;
+                return (false, logPath);
+            }
+
+            try
+            {
+                var logDir = Path.Combine(manifest.InstallDir, "guiLogs");
+                Directory.CreateDirectory(logDir);
+                logPath = Path.Combine(logDir, "self-update.log");
+                File.AppendAllLines(logPath, logLines);
+                logLines.Clear();
+            }
+            catch
+            {
+                logPath = null; // Logging must never break the update.
             }
 
             Log($"Updating SaeidN to {manifest.Tag}…");
@@ -50,7 +94,7 @@ internal static class SelfUpdate
             {
                 Log(verifyError);
                 Relaunch(manifest, Log);
-                return;
+                return (false, logPath);
             }
 
             var result = SelfUpdateLogic.ApplyUpdate(
@@ -60,7 +104,7 @@ internal static class SelfUpdate
             {
                 Log("Relaunching the previous version.");
                 Relaunch(manifest, Log);
-                return;
+                return (false, logPath);
             }
 
             if (!Relaunch(manifest, Log))
@@ -72,30 +116,36 @@ internal static class SelfUpdate
                     ? "Rolled back to the previous version."
                     : $"Rollback incomplete: {rollbackError}");
                 Relaunch(manifest, Log);
+                return (false, logPath);
             }
+            return (true, logPath);
         }
         catch (Exception ex)
         {
-            Log($"Self-update failed: {ex.Message}");
+            Log($"Self-update failed: {ex}");
             if (manifest != null)
             {
                 Relaunch(manifest, Log);
             }
+            return (false, logPath);
         }
         finally
         {
-            try
+            if (logPath == null && logLines.Count > 0)
             {
-                var logDir = manifest != null
-                    ? Path.Combine(manifest.InstallDir, "guiLogs")
-                    : Utils.StartupPath();
-                Directory.CreateDirectory(logDir);
-                File.AppendAllLines(
-                    Path.Combine(logDir, "self-update.log"), logLines);
-            }
-            catch
-            {
-                // Logging must never break the update.
+                try
+                {
+                    var logDir = manifest != null
+                        ? Path.Combine(manifest.InstallDir, "guiLogs")
+                        : Utils.StartupPath();
+                    Directory.CreateDirectory(logDir);
+                    logPath = Path.Combine(logDir, "self-update.log");
+                    File.AppendAllLines(logPath, logLines);
+                }
+                catch
+                {
+                    // Logging must never break the update.
+                }
             }
         }
     }

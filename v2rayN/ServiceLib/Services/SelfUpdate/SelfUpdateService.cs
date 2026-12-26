@@ -185,9 +185,15 @@ public sealed class SelfUpdateService(Config config)
         {
             var amazToolCopy = Utils.GetTempPath(Utils.GetExeName("AmazTool-update"));
             File.Copy(amazToolSource, amazToolCopy, overwrite: true);
-            var pid = ProcUtils.ProcessStart(amazToolCopy,
-                $"selfupdate \"{manifestPath}\"", Utils.GetBaseDirectory());
-            return pid == null
+            // S35: launch with a real argument list. The S33/S34
+            // launcher passed one pre-quoted string through a
+            // helper that quoted it again, so AmazTool received a
+            // single argument, never entered self-update mode, and
+            // the app silently stayed on the old version.
+            using var process = System.Diagnostics.Process.Start(
+                SelfUpdateLogic.CreateUpdaterStartInfo(
+                    amazToolCopy, manifestPath, Utils.GetBaseDirectory()));
+            return process == null
                 ? "Could not start the updater; nothing was changed."
                 : null;
         }
