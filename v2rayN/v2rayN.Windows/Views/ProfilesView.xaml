@@ -563,7 +563,7 @@
                         <Style.Triggers>
                             <!--  S33: active = green fill + green border + bold  -->
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter Property="Background" Value="#4022C55E" />
+                                <Setter Property="Background" Value="#264E7A5E" />
                                 <Setter Property="BorderBrush" Value="#16A34A" />
                                 <Setter Property="FontWeight" Value="Bold" />
                             </DataTrigger>
@@ -574,7 +574,7 @@
                                     <Condition Binding="{Binding IsActive}" Value="True" />
                                     <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
                                 </MultiDataTrigger.Conditions>
-                                <Setter Property="Background" Value="#4022C55E" />
+                                <Setter Property="Background" Value="#264E7A5E" />
                                 <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignBody}" />
                             </MultiDataTrigger>
                         </Style.Triggers>
@@ -595,7 +595,7 @@
                                   profile; listed after IsRowSelected so the bar and
                                   number stay green on the blue selected row too  -->
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter Property="Background" Value="#4022C55E" />
+                                <Setter Property="Background" Value="#264E7A5E" />
                                 <Setter Property="BorderBrush" Value="#16A34A" />
                                 <Setter Property="BorderThickness" Value="5,0,0,0" />
                                 <Setter Property="Foreground" Value="#15803D" />
@@ -614,7 +614,7 @@
                                   selection alone is the blue fill; both together
                                   keep green (row border turns neutral)  -->
                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter Property="Background" Value="#4022C55E" />
+                                <Setter Property="Background" Value="#264E7A5E" />
                                 <Setter Property="FontWeight" Value="Bold" />
                             </DataTrigger>
                             <Trigger Property="IsSelected" Value="True">
@@ -627,7 +627,7 @@
                                     <Condition Binding="{Binding IsActive}" Value="True" />
                                     <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
                                 </MultiDataTrigger.Conditions>
-                                <Setter Property="Background" Value="#5922C55E" />
+                                <Setter Property="Background" Value="#336B8F71" />
                                 <Setter Property="Foreground" Value="{DynamicResource MaterialDesignBody}" />
                                 <Setter Property="FontWeight" Value="Bold" />
                             </MultiDataTrigger>

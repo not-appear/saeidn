@@ -165,7 +165,7 @@
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                        <Setter Property="Background" Value="#4022C55E" />
+                                        <Setter Property="Background" Value="#264E7A5E" />
                                         <Setter Property="BorderBrush" Value="#16A34A" />
                                         <Setter Property="FontWeight" Value="Bold" />
                                     </DataTrigger>
@@ -240,7 +240,7 @@
                             <Setter Property="BorderBrush" Value="Transparent" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                    <Setter Property="Background" Value="#4022C55E" />
+                                    <Setter Property="Background" Value="#264E7A5E" />
                                     <Setter Property="BorderBrush" Value="#16A34A" />
                                     <Setter Property="FontWeight" Value="Bold" />
                                 </DataTrigger>
@@ -249,7 +249,7 @@
                                         <Condition Binding="{Binding IsActive}" Value="True" />
                                         <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
                                     </MultiDataTrigger.Conditions>
-                                    <Setter Property="Background" Value="#5922C55E" />
+                                    <Setter Property="Background" Value="#336B8F71" />
                                     <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignBody}" />
                                 </MultiDataTrigger>
                             </Style.Triggers>
@@ -386,7 +386,7 @@
                                 <Setter Property="BorderBrush" Value="Transparent" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                        <Setter Property="Background" Value="#4022C55E" />
+                                        <Setter Property="Background" Value="#264E7A5E" />
                                         <Setter Property="BorderBrush" Value="#16A34A" />
                                         <Setter Property="FontWeight" Value="Bold" />
                                     </DataTrigger>
@@ -395,7 +395,7 @@
                                             <Condition Binding="{Binding IsActive}" Value="True" />
                                             <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
                                         </MultiDataTrigger.Conditions>
-                                        <Setter Property="Background" Value="#5922C55E" />
+                                        <Setter Property="Background" Value="#336B8F71" />
                                         <Setter Property="BorderBrush" Value="{DynamicResource MaterialDesignBody}" />
                                     </MultiDataTrigger>
                                 </Style.Triggers>
