@@ -1,3 +1,5 @@
+using v2rayN.Desktop.Common;
+
 namespace v2rayN.Desktop.Views;
 
 public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
