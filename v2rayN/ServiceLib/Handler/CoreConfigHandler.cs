@@ -84,7 +84,7 @@ public static class CoreConfigHandler
                 var migrated = LegacyOutboundMigrator.Migrate(customContent);
                 var config = ConfigTextHandler.Config;
                 migrated = CustomConfigInboundInjector.Inject(migrated,
-                    AppManager.Instance.GetLocalPort(EInboundProtocol.socks),
+                    ConfigTextHandler.GetLocalPort(EInboundProtocol.socks),
                     context.IsTunEnabled,
                     config.TunModeItem.Mtu,
                     // SaeidN S17: the list always goes in (the balancer

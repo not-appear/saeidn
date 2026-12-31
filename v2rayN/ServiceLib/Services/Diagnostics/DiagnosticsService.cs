@@ -101,7 +101,7 @@ public sealed class DiagnosticsService
     {
         var config = ConfigTextHandler.Config;
         var running = CoreManager.Instance.IsCoreRunning;
-        var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
+        var port = ConfigTextHandler.GetLocalPort(EInboundProtocol.socks);
         var detail = $"core process: {(running ? $"running ({AppManager.Instance.RunningCoreType})" : "not running")}; "
             + $"power intent: {(config.GuiItem.CoreEnabled ? "enabled" : "disabled")}; "
             + $"TUN: {(config.TunModeItem.EnableTun ? "on" : "off")}; "
@@ -619,7 +619,7 @@ public sealed class DiagnosticsService
     private async Task RunProxyChecksAsync(Action<DiagCheckResult> report, CancellationToken ct)
     {
         var config = ConfigTextHandler.Config;
-        var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
+        var port = ConfigTextHandler.GetLocalPort(EInboundProtocol.socks);
         var running = CoreManager.Instance.IsCoreRunning;
 
         // Local mixed port accepting?

@@ -361,7 +361,7 @@ public class CoreManager
     // listening only on its test port (see GenerateCustomSpeedtestConfig).
     public async Task<ProcessService?> LoadCoreConfigSpeedtestCustom(ServerTestItem testItem)
     {
-        var initPort = AppManager.Instance.GetLocalPort(EInboundProtocol.speedtest);
+        var initPort = ConfigTextHandler.GetLocalPort(EInboundProtocol.speedtest);
         var port = Utils.GetFreePort(initPort + testItem.QueueNum);
         port = AetherPorts.Unreserved(port, AetherPorts.ListenPortOf(_config.CoreBasicItem.AetherListenPort));
         testItem.Port = port;
@@ -511,7 +511,7 @@ public class CoreManager
         Task Log(string message) => UpdateFunc(false, message);
         await OrphanCoreReaper.ReapLeftoverCoresAsync(excludePids, Log);
 
-        var ports = new SortedSet<int> { AppManager.Instance.GetLocalPort(EInboundProtocol.socks) };
+        var ports = new SortedSet<int> { ConfigTextHandler.GetLocalPort(EInboundProtocol.socks) };
         if (preContext?.Node is { Port: > 0 and <= 65535 } preNode)
         {
             ports.Add(preNode.Port);
